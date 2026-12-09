@@ -1,6 +1,6 @@
 # Street Ball
 
-A street football game for Sessions Pro players. Play it at **https://jkbello.github.io/street-ball/**
+A street football game for Sessions Pro players. Play it at **https://games.sessionspro.app/**
 
 - **Dribble Run**: run with the ball down a Nigerian street. Dodge okadas, kekes and market stalls, flick over gutters, nutmeg your real session-mates, build combos, grab power-ups and beat the keeper at goal chances.
 - **3-a-side**: two-minute cage matches with keepers. Your real session-mates are your teammates and opponents, rated from their real goals and assists. Climb a 10-level ladder.
