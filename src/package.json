@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@fontsource/bebas-neue": "^5.3.1",
-    "@fontsource/inter": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "esbuild": "^0.28.2",
-    "phaser": "^3.90.0"
+    "phaser": "^3.90.0",
+    "@fontsource/lilita-one": "^5.2.5",
+    "@fontsource/nunito": "^5.2.7"
   }
 }

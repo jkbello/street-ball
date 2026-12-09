@@ -3,188 +3,230 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#121110">
-<title>Sessions Games — play with your session</title>
-<meta name="description" content="Football games for Sessions Pro players. Your real session-mates are in the game, rated from their real goals, assists and teammate votes.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121110'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23EEEAE2'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#110b2b">
+<title>Sessions Games — 5v5 street football</title>
+<meta name="description" content="Fast 5v5 street football. 90-second matches, winner stays on. Build your player card. Link Sessions Pro to play with your real session-mates.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23110b2b'/%3E%3Ccircle cx='32' cy='32' r='17' fill='%23c8ff2e'/%3E%3C/svg%3E">
 <style>
-@font-face { font-family: "Bebas Neue"; font-weight: 400; src: url(data:font/woff2;base64,__BEBAS__) format("woff2"); font-display: swap; }
-@font-face { font-family: "Inter"; font-weight: 400; src: url(data:font/woff2;base64,__I400__) format("woff2"); font-display: swap; }
-@font-face { font-family: "Inter"; font-weight: 600; src: url(data:font/woff2;base64,__I600__) format("woff2"); font-display: swap; }
-@font-face { font-family: "Inter"; font-weight: 800; src: url(data:font/woff2;base64,__I800__) format("woff2"); font-display: swap; }
-:root { --bg: #121110; --card: #1a1917; --card2: #22201e; --ink: #eeeae2; --muted: #8e8a83; --gold: #c9b98f; --line: rgba(238,234,226,.09); --line2: rgba(238,234,226,.2); --green: #1fa45a; }
+@font-face { font-family: "Lilita One"; src: url(data:font/woff2;base64,__LILITA__) format("woff2"); font-display: swap; }
+@font-face { font-family: "Nunito"; font-weight: 600; src: url(data:font/woff2;base64,__N600__) format("woff2"); font-display: swap; }
+@font-face { font-family: "Nunito"; font-weight: 800; src: url(data:font/woff2;base64,__N800__) format("woff2"); font-display: swap; }
+@font-face { font-family: "Nunito"; font-weight: 900; src: url(data:font/woff2;base64,__N900__) format("woff2"); font-display: swap; }
+:root {
+  --bg: #110b2b; --bg2: #1a1240; --s1: #211852; --s2: #2c2068; --ink: #ffffff; --soft: #b9b1e6; --line: rgba(255,255,255,.1);
+  --lime: #c8ff2e; --lime-d: #8cc400; --coral: #ff5470; --coral-d: #c42b48; --cyan: #36e3ff; --cyan-d: #109ab8; --gold: #ffcc33;
+}
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
-body { position: fixed; inset: 0; font: 400 15px/1.4 Inter, system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; overflow: hidden; }
-h1, h2, h3, .d { font-family: "Bebas Neue", system-ui, sans-serif; font-weight: 400; letter-spacing: .02em; text-transform: uppercase; line-height: 1.02; margin: 0; }
+body { position: fixed; inset: 0; font: 600 15px/1.4 Nunito, system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; overflow: hidden;
+  background: radial-gradient(120% 60% at 50% -10%, #3a1d8f 0%, transparent 60%), radial-gradient(80% 50% at 110% 30%, #0e4a6b55 0%, transparent 60%), var(--bg); }
+h1, h2, h3, .d { font-family: "Lilita One", system-ui, sans-serif; font-weight: 400; letter-spacing: .01em; line-height: 1; margin: 0; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
 .screen { position: absolute; inset: 0; display: none; }
-.screen.on { display: block; }
+.screen.on { display: block; animation: in .28s cubic-bezier(.2,.9,.3,1.1); }
+@keyframes in { from { opacity: 0; transform: translateY(10px); } }
 .scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; height: 100%; }
-.wrap { max-width: 460px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 18px max(28px, env(safe-area-inset-bottom)); }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-top: 14px; }
-.eyebrow { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
-.small { font-size: 13px; color: var(--muted); }
+.wrap { max-width: 460px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom)); }
+.panel { background: linear-gradient(180deg, var(--s1), var(--bg2)); border: 1px solid var(--line); border-radius: 22px; padding: 16px; margin-top: 14px; }
+.eyebrow { font-size: 12px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: var(--soft); }
+.small { font-size: 13px; color: var(--soft); }
 .row { display: flex; align-items: center; gap: 10px; }
 .grow { flex: 1; min-width: 0; }
-.btn { height: 54px; width: 100%; border-radius: 14px; font-weight: 600; font-size: 16px; }
-.btn.primary { background: var(--ink); color: var(--bg); }
-.btn.primary:active { transform: translateY(1px); opacity: .9; }
-.btn.ghost { border: 1px solid var(--line2); }
+.btn { height: 56px; width: 100%; border-radius: 18px; font: 900 18px Nunito; letter-spacing: .02em; text-transform: uppercase; transition: transform .06s; }
+.btn:active { transform: translateY(3px); }
+.btn.lime { background: var(--lime); color: #17200a; box-shadow: 0 5px 0 var(--lime-d), 0 10px 24px rgba(200,255,46,.25); }
+.btn.lime:active { box-shadow: 0 2px 0 var(--lime-d); }
+.btn.ghost { border: 2px solid var(--line); background: rgba(255,255,255,.04); text-transform: none; font-weight: 800; font-size: 16px; }
 .btn[disabled] { opacity: .4; }
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; padding: 2px 0; }
-.chip { height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line2); white-space: nowrap; font-size: 14px; }
-.chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.brand { display: flex; align-items: center; gap: 10px; }
-.brand i { width: 34px; height: 34px; border-radius: 10px; background: var(--ink); display: grid; place-items: center; }
-.brand i b { width: 16px; height: 16px; border-radius: 50%; background: var(--bg); }
-.games { display: grid; gap: 12px; margin-top: 18px; }
-.game { position: relative; display: flex; align-items: flex-end; min-height: 132px; border-radius: 20px; padding: 18px; text-align: left; overflow: hidden; border: 1px solid var(--line); }
-.game h2 { font-size: 40px; }
-.game > div { max-width: 64%; }
-.game > div > h2, .game > div > .small { position: relative; }
-.game .tag { position: absolute; top: 14px; right: 14px; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; background: rgba(18,17,16,.55); }
-.game.football { background: linear-gradient(135deg, #1f6b3b, #0f3a22 70%); }
-.game.basket { background: linear-gradient(135deg, #8a4a1e, #3b1f0c 70%); }
-.game.padel { background: linear-gradient(135deg, #1e5a8a, #0c2a3b 70%); }
-.game.badminton { background: linear-gradient(135deg, #5a3a8a, #221338 70%); }
-.game.soon { opacity: .55; }
-.game .art { position: absolute; right: -10px; bottom: -14px; width: 130px; height: 130px; opacity: .9; }
-.brow { display: flex; align-items: center; gap: 10px; height: 40px; border-bottom: 1px solid var(--line); }
+.chip { height: 38px; padding: 0 14px; border-radius: 999px; background: var(--s2); white-space: nowrap; font-weight: 800; font-size: 14px; }
+.chip.on { background: var(--lime); color: #17200a; }
+.top { display: flex; align-items: center; gap: 10px; }
+.logo { font-family: "Lilita One"; font-size: 26px; line-height: .9; }
+.logo span { color: var(--lime); }
+.pill { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; background: var(--s1); border: 1px solid var(--line); font-weight: 900; font-size: 14px; }
+.pill i { width: 18px; height: 18px; border-radius: 50%; background: var(--gold); display: grid; place-items: center; font-style: normal; font-size: 11px; color: #3a2a00; }
+.hero { position: relative; display: flex; gap: 16px; align-items: center; margin-top: 16px; padding: 16px; border-radius: 26px; background: linear-gradient(135deg, #2c2068, #1a1240 60%); border: 1px solid var(--line); overflow: hidden; }
+.hero::after { content: ""; position: absolute; right: -40px; top: -60px; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, rgba(200,255,46,.18), transparent 70%); pointer-events: none; }
+.gcard { position: relative; width: 132px; flex: none; border-radius: 18px; padding: 3px; background: var(--tier, #ff9a52); box-shadow: 0 12px 30px rgba(0,0,0,.45), 0 0 26px var(--glow, rgba(255,154,82,.35)); }
+.gcard .in { border-radius: 15px; padding: 10px 10px 12px; background: linear-gradient(165deg, #2c2068 0%, #140d34 100%); }
+.gcard .ovr { font-family: "Lilita One"; font-size: 44px; line-height: .85; color: var(--tier, #ff9a52); }
+.gcard .pos { font-size: 10px; font-weight: 900; letter-spacing: .12em; color: var(--soft); margin-top: 2px; }
+.gcard .face { position: absolute; top: 10px; right: 10px; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-family: "Lilita One"; font-size: 22px; color: #17200a; box-shadow: 0 0 0 3px #140d34; }
+.gcard .nm { font-family: "Lilita One"; font-size: 19px; margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gcard dl { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 8px; margin: 6px 0 0; font-size: 10.5px; font-weight: 900; color: var(--soft); }
+.gcard dl div { display: flex; justify-content: space-between; align-items: baseline; }
+.gcard dd { margin: 0; font-family: "Lilita One"; font-size: 15px; color: #fff; }
+.xp { height: 10px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 8px; }
+.xp b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan), var(--lime)); border-radius: 6px; transition: width .6s; }
+.games { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.game { position: relative; min-height: 140px; border-radius: 22px; padding: 14px; text-align: left; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+.game.feature { grid-column: span 2; min-height: 190px; padding: 18px; }
+.game h2 { font-size: 26px; position: relative; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+.game.feature h2 { font-size: 40px; }
+.game p { position: relative; margin: 4px 0 0; font-size: 14px; font-weight: 800; }
+.game .tag { position: absolute; top: 12px; left: 12px; font-size: 11px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; background: rgba(0,0,0,.28); }
+.game .play { position: absolute; top: 14px; right: 14px; height: 44px; padding: 0 20px; border-radius: 14px; background: var(--lime); color: #17200a; font-weight: 900; display: grid; place-items: center; box-shadow: 0 4px 0 var(--lime-d); }
+.game .art { position: absolute; right: -16px; bottom: -18px; width: 110px; height: 110px; }
+.game.feature .art { width: 140px; height: 140px; right: -34px; bottom: -48px; opacity: .9; }
+.game.football { background: linear-gradient(135deg, #20b25a, #0b5e3a); }
+.game.basket { background: linear-gradient(135deg, #ff8a3d, #b3401b); }
+.game.padel { background: linear-gradient(135deg, #2fb8ff, #1747b5); }
+.game.badminton { background: linear-gradient(135deg, #b46bff, #5a22b5); }
+.game.soon { filter: saturate(.5) brightness(.7); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+.stats .d { font-size: 28px; }
+.brow { display: flex; align-items: center; gap: 10px; height: 42px; border-bottom: 1px solid var(--line); font-weight: 800; }
 .brow:last-child { border-bottom: 0; }
-.brow .rk { width: 18px; color: var(--muted); font-size: 13px; }
-.brow.me { color: var(--gold); }
-/* player card */
-.pcard { width: 150px; border-radius: 14px; padding: 2px; flex: none; }
-.pcard .in { border-radius: 12px; padding: 10px 12px 12px; }
-.pcard .ovr { font-family: "Bebas Neue"; font-size: 40px; line-height: .9; }
-.pcard .nm { font-family: "Bebas Neue"; font-size: 20px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pcard dl { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; margin: 6px 0 0; font-size: 11px; font-weight: 600; }
-.pcard dl div { display: flex; justify-content: space-between; }
-.pcard dd { margin: 0; font-family: "Bebas Neue"; font-size: 16px; }
-.gold { background: linear-gradient(160deg, #f3dc8a, #c9a34a 55%, #8e6b22); color: #2a1f08; }
-.silver { background: linear-gradient(160deg, #eef1f4, #b8c0c8 55%, #7d8791); color: #1c232a; }
-.bronze { background: linear-gradient(160deg, #e9b98d, #b97a4a 55%, #7a4a26); color: #2b170a; }
-/* lineup */
-.team { border-radius: 16px; border: 1px solid var(--line); background: var(--card); padding: 14px; margin-top: 12px; }
-.team.mine { border-color: var(--gold); }
-.team .hd { display: flex; align-items: center; gap: 8px; }
-.team .sw { width: 14px; height: 14px; border-radius: 4px; }
-.team ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
-.team li { display: flex; justify-content: space-between; font-size: 14px; }
-.team li b { font-family: "Bebas Neue"; font-size: 18px; font-weight: 400; }
-.team li.me { color: var(--gold); }
+.brow .rk { width: 24px; height: 24px; border-radius: 8px; background: var(--s2); display: grid; place-items: center; font-size: 12px; }
+.brow.me { color: var(--lime); }
+.link { display: flex; align-items: center; gap: 12px; }
+.link .ic { width: 44px; height: 44px; border-radius: 14px; background: #f4f1ea; display: grid; place-items: center; flex: none; }
+.link .ic b { width: 18px; height: 18px; border-radius: 50%; background: #121110; }
+.team { border-radius: 20px; background: var(--s1); padding: 14px; margin-top: 12px; border: 2px solid transparent; }
+.team.mine { border-color: var(--lime); box-shadow: 0 0 24px rgba(200,255,46,.15); }
+.team .hd { display: flex; align-items: center; gap: 10px; }
+.team .sw { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-family: "Lilita One"; font-size: 15px; color: #17200a; }
+.team ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.team li { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.05); border-radius: 12px; padding: 6px 8px; font-weight: 800; font-size: 14px; min-width: 0; }
+.team li b { font-family: "Lilita One"; font-weight: 400; font-size: 15px; min-width: 28px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--s2); flex: none; }
+.team li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team li.me { background: rgba(200,255,46,.14); color: var(--lime); }
 .queue { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-.qi { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line2); font-size: 13px; }
-.res { display: flex; align-items: center; gap: 8px; height: 34px; font-size: 14px; border-bottom: 1px solid var(--line); }
-/* match */
-#match { background: #173d24; touch-action: none; }
+.qi { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 6px; border-radius: 999px; background: var(--s2); font-weight: 800; font-size: 14px; }
+.qi i { width: 22px; height: 22px; border-radius: 7px; }
+.res { display: flex; align-items: center; gap: 8px; height: 40px; font-weight: 800; border-bottom: 1px solid var(--line); }
+.res:last-child { border-bottom: 0; }
+.res b { font-family: "Lilita One"; font-weight: 400; font-size: 18px; }
+.big { font-family: "Lilita One"; font-size: 84px; line-height: .9; }
+.dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 16px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 35%); }
+.dock > div { max-width: 428px; margin: 0 auto; }
+#match { background: #110b2b; touch-action: none; }
 #stage { position: absolute; inset: 0; }
-.hud { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 0; background: rgba(18,17,16,.82); border-radius: 14px; overflow: hidden; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
-.hud .tm { display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 40px; font-weight: 600; font-size: 14px; }
-.hud .tm i { width: 10px; height: 10px; border-radius: 3px; }
-.hud .sc { font-family: "Bebas Neue"; font-size: 30px; padding: 0 10px; background: var(--ink); color: var(--bg); height: 40px; display: grid; place-items: center; min-width: 64px; }
-.hud .clock { font-family: "Bebas Neue"; font-size: 20px; padding: 0 12px; color: var(--gold); min-width: 56px; text-align: center; }
-.pause { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 10px; width: 42px; height: 42px; border-radius: 12px; background: rgba(18,17,16,.75); font-weight: 800; z-index: 5; }
-.stam { position: absolute; left: 50%; transform: translateX(-50%); top: calc(max(8px, env(safe-area-inset-top)) + 46px); width: 120px; height: 5px; border-radius: 3px; background: rgba(18,17,16,.6); overflow: hidden; pointer-events: none; }
-.stam b { display: block; height: 100%; background: var(--ink); width: 100%; }
-.toast { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(.9); font-family: "Bebas Neue"; font-size: 64px; line-height: .95; text-align: center; color: var(--ink); text-shadow: 0 4px 24px rgba(0,0,0,.6); opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; white-space: nowrap; }
-.toast small { display: block; font-family: Inter; font-size: 15px; font-weight: 600; margin-top: 6px; color: var(--gold); text-shadow: 0 2px 10px rgba(0,0,0,.7); }
-.toast.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.hud { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; height: 44px; border-radius: 16px; overflow: hidden; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.hud .tm { display: grid; place-items: center; padding: 0 12px; font-family: "Lilita One"; font-size: 18px; color: #17200a; min-width: 48px; }
+.hud .sc { display: grid; place-items: center; padding: 0 14px; background: #110b2b; font-family: "Lilita One"; font-size: 28px; min-width: 88px; white-space: nowrap; }
+.hud .clock { display: grid; place-items: center; padding: 0 12px; background: #2c2068; font-family: "Lilita One"; font-size: 20px; color: var(--lime); min-width: 58px; }
+.pause { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 10px; width: 44px; height: 44px; border-radius: 14px; background: rgba(17,11,43,.8); font-weight: 900; z-index: 5; }
+.stam { position: absolute; left: 50%; transform: translateX(-50%); top: calc(max(8px, env(safe-area-inset-top)) + 52px); width: 130px; height: 6px; border-radius: 4px; background: rgba(17,11,43,.6); overflow: hidden; pointer-events: none; }
+.stam b { display: block; height: 100%; background: var(--cyan); width: 100%; }
+.toast { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(.7) rotate(-4deg); font-family: "Lilita One"; font-size: 72px; line-height: .95; text-align: center; color: var(--lime); -webkit-text-stroke: 3px #110b2b; paint-order: stroke fill; text-shadow: 0 6px 0 #110b2b; opacity: 0; transition: opacity .15s, transform .25s cubic-bezier(.2,1.6,.4,1); pointer-events: none; white-space: nowrap; }
+.toast.bad { color: var(--coral); }
+.toast small { display: block; font-family: Nunito; font-weight: 900; font-size: 16px; margin-top: 8px; color: #fff; -webkit-text-stroke: 0; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+.toast.on { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
 .joyzone { position: absolute; left: 0; bottom: 0; width: 50%; height: 62%; }
-.stick { position: absolute; width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%; background: rgba(18,17,16,.28); border: 2px solid rgba(238,234,226,.35); pointer-events: none; left: 90px; top: calc(100% - 120px); transition: opacity .2s; opacity: .55; }
+.stick { position: absolute; width: 136px; height: 136px; margin: -68px 0 0 -68px; border-radius: 50%; background: rgba(17,11,43,.35); border: 3px solid rgba(54,227,255,.5); pointer-events: none; left: 92px; top: calc(100% - 122px); transition: opacity .2s; opacity: .5; }
 .stick.on { opacity: 1; }
-.knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(238,234,226,.92); box-shadow: 0 4px 12px rgba(0,0,0,.35); }
-.pads { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 200px; height: 200px; }
-.pad { position: absolute; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; letter-spacing: .06em; color: #121110; box-shadow: 0 6px 0 rgba(0,0,0,.28), 0 10px 20px rgba(0,0,0,.25); touch-action: none; }
-.pad.press { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.28); }
-#bShoot { width: 96px; height: 96px; right: 0; bottom: 0; background: #eeeae2; font-size: 15px; }
-#bPrim { width: 76px; height: 76px; right: 108px; bottom: 6px; background: #c9b98f; }
-#bSprint { width: 66px; height: 66px; right: 20px; bottom: 112px; background: rgba(238,234,226,.75); }
-#bSprint.on { background: #1fa45a; color: #fff; }
-.ringc { position: absolute; inset: -8px; border-radius: 50%; pointer-events: none; opacity: 0; }
+.knob { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; background: var(--cyan); box-shadow: 0 4px 0 var(--cyan-d), 0 8px 18px rgba(0,0,0,.35); }
+.pads { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 206px; height: 206px; }
+.pad { position: absolute; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 13px; letter-spacing: .04em; touch-action: none; }
+.pad.press { transform: translateY(4px); }
+#bShoot { width: 100px; height: 100px; right: 0; bottom: 0; background: var(--lime); color: #17200a; font-size: 16px; box-shadow: 0 6px 0 var(--lime-d), 0 12px 24px rgba(0,0,0,.3); }
+#bPrim { width: 78px; height: 78px; right: 112px; bottom: 6px; background: var(--coral); color: #fff; box-shadow: 0 6px 0 var(--coral-d), 0 12px 24px rgba(0,0,0,.3); }
+#bSprint { width: 68px; height: 68px; right: 22px; bottom: 116px; background: var(--cyan); color: #082a33; box-shadow: 0 6px 0 var(--cyan-d), 0 12px 24px rgba(0,0,0,.3); }
+.pad.press { box-shadow: 0 2px 0 rgba(0,0,0,.3) !important; }
+.ringc { position: absolute; inset: -9px; border-radius: 50%; pointer-events: none; opacity: 0; }
 .ringc.on { opacity: 1; }
-/* sheets */
-.sheet { position: absolute; inset: 0; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.55); z-index: 20; }
+.sheet { position: absolute; inset: 0; display: none; align-items: flex-end; justify-content: center; background: rgba(8,5,24,.7); z-index: 20; }
 .sheet.on { display: flex; }
-.sheet .panel { width: min(460px, 100%); max-height: 92%; overflow-y: auto; background: var(--card); border-radius: 24px 24px 0 0; padding: 20px 18px max(18px, env(safe-area-inset-bottom)); touch-action: pan-y; border-top: 1px solid var(--line2); }
-input { width: 100%; height: 50px; border-radius: 12px; border: 1px solid var(--line2); background: var(--bg); color: var(--ink); padding: 0 14px; font: inherit; margin-top: 8px; user-select: text; -webkit-user-select: text; }
-.err { color: #ff8a7a; font-size: 13px; min-height: 18px; margin-top: 8px; }
-.linkish { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; padding: 10px 0; }
-.big { font-family: "Bebas Neue"; font-size: 72px; line-height: .9; }
-.tutorial { position: absolute; inset: 0; background: rgba(18,17,16,.72); display: none; z-index: 8; }
+.sheet .body { width: min(460px, 100%); max-height: 92%; overflow-y: auto; background: linear-gradient(180deg, var(--s1), var(--bg)); border-radius: 28px 28px 0 0; padding: 22px 18px max(20px, env(safe-area-inset-bottom)); touch-action: pan-y; border-top: 2px solid var(--line); animation: up .3s cubic-bezier(.2,.9,.3,1.1); }
+@keyframes up { from { transform: translateY(40px); opacity: 0; } }
+input { width: 100%; height: 54px; border-radius: 16px; border: 2px solid var(--line); background: var(--bg); color: #fff; padding: 0 16px; font: 800 17px Nunito; margin-top: 10px; user-select: text; -webkit-user-select: text; }
+input:focus { outline: none; border-color: var(--cyan); }
+.err { color: var(--coral); font-size: 13px; font-weight: 800; min-height: 18px; margin-top: 8px; }
+.linkish { color: var(--soft); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; font-weight: 800; padding: 10px 0; }
+.kits { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.kit { width: 48px; height: 48px; border-radius: 14px; border: 3px solid transparent; }
+.kit.on { border-color: #fff; transform: scale(1.08); }
+.skills { display: grid; gap: 8px; margin-top: 14px; }
+.skill { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border-radius: 16px; background: var(--s2); font-weight: 900; text-align: left; }
+.skill b { font-family: "Lilita One"; font-weight: 400; font-size: 22px; }
+.skill[disabled] { opacity: .4; }
+.tutorial { position: absolute; inset: 0; background: rgba(8,5,24,.78); display: none; z-index: 8; }
 .tutorial.on { display: block; }
-.tip { position: absolute; font-weight: 600; font-size: 15px; line-height: 1.3; max-width: 170px; }
-.tip b { display: block; font-family: "Bebas Neue"; font-size: 26px; font-weight: 400; color: var(--gold); }
+.tip { position: absolute; font-weight: 800; font-size: 15px; line-height: 1.3; max-width: 170px; }
+.tip b { display: block; font-family: "Lilita One"; font-weight: 400; font-size: 28px; color: var(--lime); }
 </style>
 </head>
 <body>
 
 <section class="screen on" id="home"><div class="scroll"><div class="wrap">
-  <div class="row">
-    <div class="brand grow"><i><b></b></i><div><h1 style="font-size:30px">Sessions Games</h1><div class="small" style="margin-top:-2px">Play with your session</div></div></div>
+  <div class="top">
+    <div class="logo grow">SESSIONS<br><span>GAMES</span></div>
+    <div class="pill"><i>★</i><span id="lvlTxt">Lv 1</span></div>
   </div>
-  <div class="card" id="acct"></div>
-  <div id="cardRow" class="row" style="margin-top:14px;display:none"></div>
+  <div class="hero" id="hero"></div>
   <div class="games">
-    <button class="game football" id="goFootball">
-      <svg class="art" viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="#eeeae2"/><path d="M50 30l14 10-5 17H41l-5-17z" fill="#121110"/><path d="M50 12v18M64 40l17-6M59 57l11 14M41 57L30 71M36 40l-17-6" stroke="#121110" stroke-width="3"/></svg>
-      <div><span class="tag">5v5 · 90s</span><h2>Football</h2><div class="small" style="color:#eeeae2cc">Winner stays. Your session-mates as player cards.</div></div>
+    <button class="game football feature" id="goFootball">
+      <span class="tag">5v5 · 90 seconds</span><span class="play">PLAY</span>
+      <svg class="art" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#fff"/><path d="M50 30l15 11-6 18H41l-6-18z" fill="#110b2b"/><path d="M50 10v20M65 41l19-7M59 59l12 16M41 59L29 75M35 41l-19-7" stroke="#110b2b" stroke-width="4"/></svg>
+      <h2>Street Football</h2><p>Winner stays on. Level up your card.</p>
     </button>
-    <button class="game basket soon" disabled><svg class="art" viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="#e07b39"/><path d="M12 50h76M50 12v76M24 22c14 14 14 42 0 56M76 22c-14 14-14 42 0 56" stroke="#3b1f0c" stroke-width="3" fill="none"/></svg>
-      <div><span class="tag">Coming soon</span><h2>Basketball 3x3</h2></div></button>
-    <button class="game padel soon" disabled><svg class="art" viewBox="0 0 100 100"><ellipse cx="45" cy="42" rx="26" ry="30" fill="#eeeae2"/><rect x="40" y="70" width="10" height="26" rx="4" fill="#eeeae2"/><circle cx="78" cy="72" r="9" fill="#d8f04a"/></svg>
-      <div><span class="tag">Coming soon</span><h2>Padel</h2></div></button>
-    <button class="game badminton soon" disabled><svg class="art" viewBox="0 0 100 100"><path d="M50 20l18 44H32z" fill="#eeeae2"/><circle cx="50" cy="70" r="10" fill="#eeeae2"/></svg>
-      <div><span class="tag">Coming soon</span><h2>Badminton</h2></div></button>
+    <button class="game basket soon" disabled><span class="tag">Soon</span><svg class="art" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#ffb07a"/><path d="M10 50h80M50 10v80M22 20c15 15 15 45 0 60M78 20c-15 15-15 45 0 60" stroke="#7a2a0f" stroke-width="4" fill="none"/></svg><h2>Basketball</h2></button>
+    <button class="game padel soon" disabled><span class="tag">Soon</span><svg class="art" viewBox="0 0 100 100"><ellipse cx="44" cy="40" rx="26" ry="30" fill="#fff"/><rect x="39" y="68" width="10" height="28" rx="4" fill="#fff"/><circle cx="80" cy="74" r="10" fill="#c8ff2e"/></svg><h2>Padel</h2></button>
+    <button class="game badminton soon" disabled style="grid-column:span 2;min-height:100px"><span class="tag">Soon</span><svg class="art" viewBox="0 0 100 100"><path d="M50 18l20 46H30z" fill="#fff"/><circle cx="50" cy="72" r="11" fill="#fff"/></svg><h2>Badminton</h2></button>
   </div>
-  <div class="card" id="boardCard" style="display:none">
-    <div class="row"><div class="grow"><div class="eyebrow">This week</div><h3 style="font-size:26px;margin-top:4px" id="boardTitle">Leaderboard</h3></div></div>
+  <div class="panel">
+    <div class="eyebrow">Your record</div>
+    <div class="stats" style="margin-top:10px">
+      <div><div class="d" id="stN">0</div><div class="small">Nights</div></div>
+      <div><div class="d" id="stW">0</div><div class="small">Wins</div></div>
+      <div><div class="d" id="stG">0</div><div class="small">Goals</div></div>
+      <div><div class="d" id="stS">0</div><div class="small">Best run</div></div>
+    </div>
+  </div>
+  <div class="panel" id="acct"></div>
+  <div class="panel" id="boardCard" style="display:none">
+    <div class="eyebrow">This week · <span id="boardTitle"></span></div>
     <div id="homeBoard" style="margin-top:8px"></div>
   </div>
-  <p class="small" style="text-align:center;margin-top:22px">Part of <a href="https://sessionspro.app" style="color:var(--ink)">Sessions Pro</a> · JIKAM NIG LTD</p>
+  <p class="small" style="text-align:center;margin-top:22px">Sessions Games · JIKAM NIG LTD</p>
 </div></div></section>
 
 <section class="screen" id="lineup"><div class="scroll"><div class="wrap">
-  <button class="linkish" id="lineBack">← Games</button>
-  <div class="eyebrow" style="margin-top:6px">Session night</div>
-  <h1 style="font-size:46px;margin-top:4px" id="lineTitle">Tonight's teams</h1>
-  <p class="small" id="lineSub">90-second matches. Winner stays on. You play 5 matches.</p>
+  <button class="linkish" id="lineBack">← Back</button>
+  <div class="eyebrow" id="lineEyebrow">Tonight</div>
+  <h1 style="font-size:44px;margin-top:6px" id="lineTitle">3 teams</h1>
+  <p class="small" id="lineSub"></p>
   <div id="teams"></div>
-  <div style="height:90px"></div>
+  <div style="height:100px"></div>
 </div></div>
-  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 18px max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)"><div style="max-width:424px;margin:0 auto"><button class="btn primary" id="kickoff">Kick off</button></div></div>
+  <div class="dock"><div><button class="btn lime" id="kickoff">Kick off</button></div></div>
 </section>
 
 <section class="screen" id="between"><div class="scroll"><div class="wrap">
   <div class="eyebrow" id="btEyebrow">Full time</div>
-  <div class="big" id="btScore" style="margin-top:8px">2 – 1</div>
-  <h2 style="font-size:30px;margin-top:6px" id="btLine">You stay on</h2>
-  <p class="small" id="btSub"></p>
-  <div class="card"><div class="eyebrow">On next</div><div id="btNext" style="margin-top:8px"></div><div class="eyebrow" style="margin-top:14px">Waiting</div><div class="queue" id="btQueue"></div></div>
-  <div class="card"><div class="eyebrow">Tonight so far</div><div id="btResults" style="margin-top:6px"></div></div>
-  <div style="height:90px"></div>
+  <div class="big" id="btScore" style="margin-top:10px">2 – 1</div>
+  <h2 style="font-size:30px;margin-top:8px" id="btLine">You stay on</h2>
+  <p class="small" id="btSub" style="margin-top:6px"></p>
+  <div class="panel"><div class="eyebrow">On next</div><div id="btNext" style="margin-top:10px"></div><div class="eyebrow" style="margin-top:16px">Waiting</div><div class="queue" id="btQueue"></div></div>
+  <div class="panel"><div class="eyebrow">Tonight so far</div><div id="btResults" style="margin-top:6px"></div></div>
+  <div style="height:100px"></div>
 </div></div>
-  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 18px max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)"><div style="max-width:424px;margin:0 auto"><button class="btn primary" id="btGo">Next match</button></div></div>
+  <div class="dock"><div><button class="btn lime" id="btGo">Next match</button></div></div>
 </section>
 
 <section class="screen" id="nightover"><div class="scroll"><div class="wrap">
   <div class="eyebrow">Night over</div>
-  <div class="big" id="noPts" style="margin-top:8px">9 pts</div>
-  <h2 style="font-size:30px;margin-top:6px" id="noLine"></h2>
-  <div class="card row" style="text-align:center">
-    <div class="grow"><div class="d" style="font-size:34px" id="noW">0</div><div class="small">Won</div></div>
-    <div class="grow"><div class="d" style="font-size:34px" id="noG">0</div><div class="small">Your goals</div></div>
-    <div class="grow"><div class="d" style="font-size:34px" id="noS">0</div><div class="small">Best run</div></div>
+  <div class="big" id="noPts" style="margin-top:10px;color:var(--lime)">9 pts</div>
+  <h2 style="font-size:30px;margin-top:8px" id="noLine"></h2>
+  <div class="panel">
+    <div class="row"><div class="eyebrow grow" id="noLvl">Level 1</div><div class="small" id="noXp">+0 XP</div></div>
+    <div class="xp"><b id="noXpBar"></b></div>
   </div>
-  <div class="card" id="noBoardCard" style="display:none"><div class="eyebrow">Session leaderboard · this week</div><div id="noBoard" style="margin-top:6px"></div></div>
-  <button class="btn primary" id="again" style="margin-top:18px">Play another night</button>
-  <button class="btn ghost" id="toHome" style="margin-top:10px">Games</button>
+  <div class="panel stats" style="grid-template-columns:repeat(3,1fr)">
+    <div><div class="d" id="noW">0</div><div class="small">Won</div></div>
+    <div><div class="d" id="noG">0</div><div class="small">Your goals</div></div>
+    <div><div class="d" id="noS">0</div><div class="small">Best run</div></div>
+  </div>
+  <div class="panel" id="noBoardCard" style="display:none"><div class="eyebrow">Session leaderboard · this week</div><div id="noBoard" style="margin-top:6px"></div></div>
+  <button class="btn lime" id="again" style="margin-top:18px">Play another night</button>
+  <button class="btn ghost" id="toHome" style="margin-top:12px">Home</button>
 </div></div></section>
 
 <section class="screen" id="match">
   <div id="stage"></div>
-  <div class="hud"><div class="tm"><i id="hHomeC"></i><span id="hHome">I1</span></div><div class="sc" id="hScore">0 – 0</div><div class="tm"><span id="hAway">I2</span><i id="hAwayC"></i></div><div class="clock" id="hClock">1:30</div></div>
+  <div class="hud"><div class="tm" id="hHome">I1</div><div class="sc" id="hScore">0 – 0</div><div class="tm" id="hAway">I2</div><div class="clock" id="hClock">1:30</div></div>
   <div class="stam"><b id="stamFill"></b></div>
   <button class="pause" id="pauseBtn" aria-label="Pause">II</button>
   <div class="toast" id="toast"></div>
@@ -196,26 +238,44 @@ input { width: 100%; height: 50px; border-radius: 12px; border: 1px solid var(--
     <div class="pad" id="bShoot"><span class="ringc" id="ring"></span>SHOOT</div>
   </div>
   <div class="tutorial" id="tutorial">
-    <div class="tip" style="left:24px;bottom:220px"><b>Move</b>Put your thumb anywhere on the left half and drag.</div>
-    <div class="tip" style="right:24px;bottom:236px;text-align:right"><b>Pass · Shoot</b>Hold SHOOT longer for more power. Without the ball, PASS becomes TACKLE.</div>
-    <div class="tip" style="left:50%;transform:translateX(-50%);top:30%;text-align:center;max-width:260px"><b>Your player has the ring</b>When you defend, you switch to whoever is nearest the ball.<br><br><span class="small">Tap to start</span></div>
+    <div class="tip" style="left:22px;bottom:230px"><b>Move</b>Thumb anywhere on the left half, then drag.</div>
+    <div class="tip" style="right:22px;bottom:246px;text-align:right"><b>Pass · Shoot</b>Hold SHOOT for power — not too long. No ball? PASS becomes TACKLE.</div>
+    <div class="tip" style="left:50%;transform:translateX(-50%);top:28%;text-align:center;max-width:260px"><b>You're the ring</b>Defending, you jump to whoever is nearest the ball.<br><br><span class="small">Tap to start</span></div>
   </div>
 </section>
 
-<div class="sheet" id="paused"><div class="panel">
-  <h2 style="font-size:34px">Paused</h2>
-  <button class="btn primary" id="resume" style="margin-top:14px">Resume</button>
-  <button class="btn ghost" id="quit" style="margin-top:10px">End the night</button>
+<div class="sheet" id="create"><div class="body">
+  <h2 style="font-size:34px">Create your player</h2>
+  <p class="small" style="margin:6px 0 0">You start at 60. Every match earns XP; every level gives you a skill point.</p>
+  <input id="pName" maxlength="14" placeholder="Your name" autocomplete="nickname">
+  <div class="eyebrow" style="margin-top:16px">Your colours</div>
+  <div class="kits" id="kits"></div>
+  <div class="err" id="cErr"></div>
+  <button class="btn lime" id="createGo" style="margin-top:12px">Let's play</button>
 </div></div>
 
-<div class="sheet" id="signin"><div class="panel">
-  <div class="row"><h2 class="grow" style="font-size:32px">Sign in</h2><button class="linkish" id="closeSignin">Close</button></div>
-  <p class="small">Use your Sessions Pro account. Your session-mates come into the game as player cards.</p>
-  <button class="btn primary" id="google" style="margin-top:10px">Continue with Google</button>
-  <div id="pwBox"><input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="btn ghost" id="pwGo" style="margin-top:10px">Sign in</button>
+<div class="sheet" id="levelup"><div class="body">
+  <div class="eyebrow">Level up</div>
+  <h2 style="font-size:36px;margin-top:6px;color:var(--lime)" id="luTitle">Level 2!</h2>
+  <p class="small" style="margin:6px 0 0" id="luSub">Pick a skill to boost by +2.</p>
+  <div class="skills" id="skills"></div>
+  <button class="linkish" id="luLater" style="display:block;margin:10px auto 0">Later</button>
+</div></div>
+
+<div class="sheet" id="paused"><div class="body">
+  <h2 style="font-size:36px">Paused</h2>
+  <button class="btn lime" id="resume" style="margin-top:16px">Resume</button>
+  <button class="btn ghost" id="quit" style="margin-top:12px">End the night</button>
+</div></div>
+
+<div class="sheet" id="signin"><div class="body">
+  <div class="row"><h2 class="grow" style="font-size:30px">Link Sessions Pro</h2><button class="linkish" id="closeSignin">Close</button></div>
+  <p class="small">Sign in with your Sessions Pro account to play with your real session-mates and their real cards. Your game progress stays.</p>
+  <button class="btn lime" id="google" style="margin-top:12px">Continue with Google</button>
+  <div id="pwBox"><input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="btn ghost" id="pwGo" style="margin-top:12px">Sign in</button>
     <button class="linkish" id="codeMode">Email me a code instead</button></div>
-  <div id="codeBox" style="display:none"><input id="em2" type="email" placeholder="Email"><button class="btn ghost" id="sendCode" style="margin-top:10px">Send code</button>
-    <input id="code" inputmode="numeric" placeholder="6-digit code" style="display:none"><button class="btn primary" id="verify" style="display:none;margin-top:10px">Verify</button></div>
+  <div id="codeBox" style="display:none"><input id="em2" type="email" placeholder="Email"><button class="btn ghost" id="sendCode" style="margin-top:12px">Send code</button>
+    <input id="code" inputmode="numeric" placeholder="6-digit code" style="display:none"><button class="btn lime" id="verify" style="display:none;margin-top:12px">Verify</button></div>
   <div class="err" id="err"></div>
 </div></div>
 

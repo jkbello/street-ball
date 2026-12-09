@@ -81,50 +81,116 @@ async function loadBoard(el) {
     : `<p class="small">Nobody from this session has played this week. Be the first.</p>`;
 }
 
-/** Without an account: a demo session so anyone can try it. */
-function demoRoster() {
-  const names = ["You", "Musa", "Chidi", "Seyi", "Ibrahim", "Tobi", "Emeka", "Yusuf", "Femi", "Sani", "Kunle", "Bayo", "Uche", "Dayo", "Ahmed"];
-  const r = (i) => 58 + ((i * 37) % 20);
-  return names.map((n, i) => {
-    const o = i === 0 ? 62 : r(i);
-    return { id: `demo-${i}`, name: n, is_me: i === 0, card: { overall: o, pace: o + ((i * 7) % 9) - 4, shooting: o + ((i * 5) % 11) - 5, passing: o + ((i * 3) % 9) - 4, defence: o + ((i * 11) % 9) - 4, stamina: o, form: 60 } };
-  });
+// ── your player (kept on this phone; no account needed) ──
+const KITS = ["#c8ff2e", "#36e3ff", "#ff5470", "#ffcc33", "#b46bff", "#ff8a3d", "#ffffff"];
+const SKILLS = [["pace", "Pace", "Faster on and off the ball"], ["shooting", "Shooting", "Harder, more accurate shots"], ["passing", "Passing", "Passes land on the boot"], ["defence", "Defence", "Win more tackles; better in goal"], ["stamina", "Stamina", "Sprint for longer"]];
+const SKILL_CAP = 90;
+const prog = Object.assign({ name: "", kit: KITS[0], xp: 0, points: 0, skills: { pace: 60, shooting: 60, passing: 60, defence: 60, stamina: 60 }, nights: 0, wins: 0, goals: 0, bestStreak: 0 }, store.get("prog", {}));
+const saveProg = () => store.set("prog", prog);
+const needFor = (lvl) => 100 + 30 * (lvl - 1);
+function levelOf(xp) { let l = 1, x = xp; while (x >= needFor(l)) { x -= needFor(l); l++; } return { level: l, into: x, need: needFor(l) }; }
+const overallOf = (c) => Math.max(45, Math.min(95, Math.round(0.25 * c.shooting + 0.2 * c.passing + 0.15 * c.pace + 0.15 * c.defence + 0.15 * c.stamina + 0.1 * (c.form ?? 60))));
+/** The card you play with: your real Sessions Pro card when linked, otherwise the one you build here. */
+function myCard() {
+  const real = state.roster.find((r) => r.is_me);
+  if (real) return { ...real.card, real: true };
+  const c = { ...prog.skills, form: 60 };
+  return { ...c, overall: overallOf(c) };
 }
 
-const tier = (o) => (o >= 75 ? "gold" : o >= 65 ? "silver" : "bronze");
-function cardHtml(m) {
-  const c = m.card || {};
-  const at = [["SHO", c.shooting], ["PAS", c.passing], ["PAC", c.pace], ["DEF", c.defence], ["STA", c.stamina], ["FRM", c.form]];
-  return `<div class="pcard ${tier(c.overall ?? 60)}"><div class="in"><div class="ovr">${c.overall ?? 60}</div><div class="nm">${esc(m.name)}</div>
-    <dl>${at.map(([k, v]) => `<div><dt>${k}</dt><dd>${v ?? 60}</dd></div>`).join("")}</dl></div></div>`;
+/** Without Sessions Pro: a street league of players around your level, so it keeps up as you improve. */
+const STREET = ["Musa", "Chidi", "Seyi", "Ibrahim", "Tobi", "Emeka", "Yusuf", "Femi", "Sani", "Kunle", "Bayo", "Uche", "Dayo", "Ahmed", "Obi", "Tunde", "Bashir", "Kelechi", "Wale", "Nonso"];
+function streetRoster(seedN) {
+  let a = seedN >>> 0; const r = () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const me = myCard(), base = me.overall;
+  const names = STREET.slice().sort(() => r() - 0.5).slice(0, 14);
+  const others = names.map((n, i) => {
+    const o = Math.max(50, Math.min(92, Math.round(base - 5 + r() * 12)));
+    const v = () => Math.max(45, Math.min(95, Math.round(o + (r() - 0.5) * 14)));
+    return { id: `st-${i}`, name: n, card: { overall: o, pace: v(), shooting: v(), passing: v(), defence: v(), stamina: v(), form: 60 } };
+  });
+  return [{ id: "me", name: prog.name || "You", is_me: true, card: me }, ...others];
+}
+
+const tierOf = (o) => (o >= 85 ? ["#c8ff2e", "rgba(200,255,46,.45)", "Elite"] : o >= 75 ? ["#ffcc33", "rgba(255,204,51,.4)", "Gold"] : o >= 65 ? ["#b9d0ff", "rgba(185,208,255,.35)", "Silver"] : ["#ff9a52", "rgba(255,154,82,.35)", "Bronze"]);
+function cardHtml(name, c, kit) {
+  const [tc, glow, label] = tierOf(c.overall);
+  const at = [["PAC", c.pace], ["SHO", c.shooting], ["PAS", c.passing], ["DEF", c.defence], ["STA", c.stamina], ["FRM", c.form ?? 60]];
+  const init = (name || "?").slice(0, 1).toUpperCase();
+  return `<div class="gcard" style="--tier:${tc};--glow:${glow}"><div class="in"><div class="ovr">${c.overall}</div><div class="pos">${label.toUpperCase()}</div>
+    <div class="face" style="background:${kit}">${esc(init)}</div><div class="nm">${esc(name || "You")}</div>
+    <dl>${at.map(([k, v]) => `<div><dt>${k}</dt><dd>${Math.round(v ?? 60)}</dd></div>`).join("")}</dl></div></div>`;
 }
 
 // ── home ──
 function renderHome() {
+  const L = levelOf(prog.xp), c = myCard();
+  $("lvlTxt").textContent = `Lv ${L.level}`;
+  $("hero").innerHTML = `${cardHtml(prog.name || "You", c, prog.kit)}
+    <div class="grow" style="position:relative;z-index:1">
+      <div class="eyebrow">${c.real ? "Your real card" : "Your card"}</div>
+      <h2 style="font-size:28px;margin-top:4px">${prog.name ? esc(prog.name) : "New player"}</h2>
+      <div class="small" style="margin-top:4px">Level ${L.level} · ${L.into}/${L.need} XP</div>
+      <div class="xp"><b style="width:${Math.round((L.into / L.need) * 100)}%"></b></div>
+      ${c.real ? `<div class="small" style="margin-top:8px">From your real football in Sessions Pro.</div>` : prog.points ? `<button class="btn lime" id="upgrade" style="height:44px;font-size:15px;margin-top:12px">Upgrade · ${prog.points} point${prog.points > 1 ? "s" : ""}</button>` : `<div class="small" style="margin-top:8px">Win matches to earn skill points.</div>`}
+    </div>`;
+  if ($("upgrade")) $("upgrade").onclick = () => openLevelUp();
+  $("stN").textContent = prog.nights; $("stW").textContent = prog.wins; $("stG").textContent = prog.goals; $("stS").textContent = prog.bestStreak;
+
   const a = $("acct");
   if (!state.user) {
-    a.innerHTML = `<div class="eyebrow">Play with your session</div>
-      <p style="margin:6px 0 0">Sign in with Sessions Pro and your real session-mates come into the game as player cards, rated from their real goals, assists and teammate votes.</p>
-      <button class="btn primary" id="openSignin" style="margin-top:14px">Sign in with Sessions Pro</button>
-      <p class="small" style="text-align:center;margin:8px 0 0">Or tap Football to try it with a demo session.</p>`;
+    a.innerHTML = `<div class="link"><div class="ic"><b></b></div><div class="grow"><div style="font-weight:900">Play with your real session</div>
+      <div class="small">Use Sessions Pro? Link it to play with your real session-mates and their real cards, plus a weekly session leaderboard.</div></div></div>
+      <button class="btn ghost" id="openSignin" style="margin-top:12px">Link Sessions Pro</button>`;
     $("openSignin").onclick = () => openSheet("signin");
     $("boardCard").style.display = "none";
-    $("cardRow").style.display = "none";
     return;
   }
-  const chips = state.sessions.map((s) => `<button class="chip ${s.id === state.sessionId ? "on" : ""}" data-s="${s.id}">${esc(s.name)}</button>`).join("");
-  a.innerHTML = `<div class="row"><div class="eyebrow grow">Playing for</div><button class="linkish" id="signOut" style="padding:0">Sign out</button></div>
-    ${state.sessions.length ? `<div class="chips" style="margin-top:8px">${chips}</div>` : `<p class="small">Join a session on Sessions Pro to play with your session-mates.</p>`}`;
+  const chips = state.sessions.map((x) => `<button class="chip ${x.id === state.sessionId ? "on" : ""}" data-s="${x.id}">${esc(x.name)}</button>`).join("");
+  a.innerHTML = `<div class="row"><div class="eyebrow grow">Sessions Pro linked · playing with</div><button class="linkish" id="signOut" style="padding:0">Unlink</button></div>
+    ${state.sessions.length ? `<div class="chips" style="margin-top:8px">${chips}</div>` : `<p class="small">You're not in a session on Sessions Pro yet, so you'll play the street league.</p>`}`;
   a.querySelectorAll("[data-s]").forEach((b) => (b.onclick = async () => { state.sessionId = b.dataset.s; store.set("session", state.sessionId); renderHome(); await loadRoster(); renderHome(); }));
   $("signOut").onclick = async () => { await supa.auth.signOut(); state.user = null; state.sessions = []; state.roster = []; renderHome(); };
-  const sn = state.sessions.find((s) => s.id === state.sessionId);
+  const sn = state.sessions.find((x) => x.id === state.sessionId);
   $("boardCard").style.display = sn ? "block" : "none";
   if (sn) $("boardTitle").textContent = sn.name;
-  const me = state.roster.find((r) => r.is_me);
-  if (me) {
-    $("cardRow").style.display = "flex";
-    $("cardRow").innerHTML = `${cardHtml(me)}<div class="grow"><div class="eyebrow">Your card</div><p class="small" style="margin:6px 0 0">From your real football in Sessions Pro. It updates every Monday. Pace and defence come from teammate ratings after each session.</p></div>`;
-  } else $("cardRow").style.display = "none";
+}
+
+// ── create your player, level up ──
+let pickedKit = prog.kit;
+function openCreate() {
+  $("pName").value = prog.name || "";
+  $("kits").innerHTML = KITS.map((k) => `<button class="kit ${k === pickedKit ? "on" : ""}" data-k="${k}" style="background:${k}" aria-label="Colour"></button>`).join("");
+  $("kits").querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { pickedKit = b.dataset.k; openCreate(); }));
+  openSheet("create");
+}
+$("createGo").onclick = () => {
+  const n = $("pName").value.trim().replace(/\s+/g, " ").slice(0, 14);
+  if (!n) { $("cErr").textContent = "Give your player a name."; return; }
+  prog.name = n; prog.kit = pickedKit; saveProg();
+  closeSheet("create"); renderHome(); startNightFlow();
+};
+function openLevelUp(fresh) {
+  const L = levelOf(prog.xp);
+  $("luTitle").textContent = fresh ? `Level ${L.level}!` : "Skill points";
+  $("luSub").textContent = `${prog.points} point${prog.points === 1 ? "" : "s"} to spend · each adds +2`;
+  $("skills").innerHTML = SKILLS.map(([k, name, hint]) => `<button class="skill" data-k="${k}" ${prog.skills[k] >= SKILL_CAP ? "disabled" : ""}><div class="grow"><div>${name}</div><div class="small">${hint}</div></div><b>${prog.skills[k]}</b></button>`).join("");
+  $("skills").querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => {
+    if (prog.points < 1) return;
+    const k = b.dataset.k; prog.skills[k] = Math.min(SKILL_CAP, prog.skills[k] + 2); prog.points--; saveProg();
+    tone("triangle", 660, 990, 0.12, 0.2);
+    if (prog.points > 0) openLevelUp(false); else { closeSheet("levelup"); renderHome(); }
+  }));
+  openSheet("levelup");
+}
+$("luLater").onclick = () => { closeSheet("levelup"); renderHome(); };
+function addXp(n) {
+  const before = levelOf(prog.xp).level;
+  prog.xp += n;
+  const after = levelOf(prog.xp).level;
+  if (after > before) prog.points += after - before;
+  saveProg();
+  return after - before;
 }
 
 // ── sign in ──
@@ -160,20 +226,26 @@ if (supa) supa.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev ===
 function show(id) { document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("on", s.id === id)); }
 
 // ── a night ──
-$("goFootball").onclick = () => {
-  audio();
-  const roster = state.user && state.roster.length ? state.roster : demoRoster();
+$("goFootball").onclick = () => { audio(); if (!prog.name) return openCreate(); startNightFlow(); };
+function startNightFlow() {
+  const linked = state.user && state.roster.length >= 2;
+  const roster = linked ? state.roster.map((r) => (r.is_me ? { ...r, name: prog.name || r.name } : r)) : streetRoster(Date.now());
   state.teams = buildTeams(roster, (Date.now() & 0xffff) || 7);
+  const used = new Set([prog.kit]);
+  state.teams[0].color = prog.kit;
+  for (const t of state.teams.slice(1)) { if (used.has(t.color)) t.color = KITS.find((k) => !used.has(k)); used.add(t.color); }
+  state.linked = linked;
   renderLineup();
   show("lineup");
-};
+}
 $("lineBack").onclick = () => show("home");
 function teamHtml(t, mine) {
-  return `<div class="team ${mine ? "mine" : ""}"><div class="hd"><span class="sw" style="background:${t.color}"></span><h3 class="grow" style="font-size:24px">${t.label}${mine ? " · your team" : ""}</h3><span class="d" style="font-size:22px">${t.ovr}</span></div>
-    <ul>${t.players.map((p) => `<li class="${p.is_me ? "me" : ""}"><span>${esc(p.name)}</span><b>${p.ovr}</b></li>`).join("")}</ul></div>`;
+  return `<div class="team ${mine ? "mine" : ""}"><div class="hd"><span class="sw" style="background:${t.color}">${t.label}</span><h3 class="grow" style="font-size:22px">${mine ? "Your team" : `Team ${t.label}`}</h3><span class="d" style="font-size:24px">${t.ovr}</span></div>
+    <ul>${t.players.map((p) => `<li class="${p.is_me ? "me" : ""}"><b>${p.ovr}</b><span>${esc(p.name)}</span></li>`).join("")}</ul></div>`;
 }
 function renderLineup() {
   const ts = state.teams;
+  $("lineEyebrow").textContent = state.linked ? (state.sessions.find((x) => x.id === state.sessionId)?.name || "Your session") : "Street league";
   $("lineTitle").textContent = `${ts.length} teams tonight`;
   $("lineSub").textContent = `90-second matches. Winner stays on; on a draw, the team on longest goes off. You play ${NIGHT_MATCHES} matches.`;
   $("teams").innerHTML = ts.map((t, i) => teamHtml(t, i === 0)).join("");
@@ -205,10 +277,10 @@ function renderBetween(res, yours, extra = {}) {
   $("btLine").textContent = line;
   $("btSub").textContent = extra.sub || (yours ? "" : "You were waiting. Here's how it went.");
   const [a, b] = n.pitch;
-  const chip = (t) => `<span class="qi"><span class="sw" style="width:10px;height:10px;border-radius:3px;background:${t.color}"></span>${t.label}${t.id === 0 ? " (you)" : ""}</span>`;
+  const chip = (t) => `<span class="qi"><i style="background:${t.color}"></i>${t.id === 0 ? "You" : t.label}</span>`;
   $("btNext").innerHTML = n.over ? `<span class="small">Your ${NIGHT_MATCHES} matches are done.</span>` : `<div class="queue">${chip(T[a])}<span class="small" style="align-self:center">v</span>${chip(T[b])}</div>`;
   $("btQueue").innerHTML = n.queue.map((id) => chip(T[id])).join("") || `<span class="small">Nobody — two teams tonight.</span>`;
-  $("btResults").innerHTML = n.results.slice().reverse().map((r) => `<div class="res"><span class="grow">${T[r.a].label} v ${T[r.b].label}${r.simulated ? "" : " ·  you"}</span><b>${r.sa} – ${r.sb}</b></div>`).join("");
+  $("btResults").innerHTML = n.results.slice().reverse().map((r) => `<div class="res"><span class="grow">${T[r.a].label} v ${T[r.b].label}${r.simulated ? "" : " · you"}</span><b>${r.sa} – ${r.sb}</b></div>`).join("");
   $("btGo").textContent = n.over ? "See your night" : yourTeamOn(n) ? "Play next match" : "Watch the next result";
   show("between");
 }
@@ -222,8 +294,8 @@ function playMatch() {
   const home = T[0], away = T[opp];
   mt = create((Date.now() ^ (Math.random() * 1e9)) >>> 0, home.players, away.players.map((p) => ({ ...p, is_me: false })), { kickoff: Math.random() < 0.5 ? 0 : 1, dur: Number(q.get("dur")) || undefined });
   mt.meta = { opp };
-  $("hHome").textContent = home.label; $("hAway").textContent = away.label;
-  $("hHomeC").style.background = home.color; $("hAwayC").style.background = away.color;
+  $("hHome").textContent = "YOU"; $("hAway").textContent = away.label;
+  $("hHome").style.background = home.color; $("hAway").style.background = away.color;
   hudCache = {};
   show("match");
   audio();
@@ -236,7 +308,8 @@ function playMatch() {
 }
 $("tutorial").onclick = () => { $("tutorial").classList.remove("on"); store.set("tutorialDone", true); view && view.resume(); };
 
-function toast(text, sub, ms = 1300) {
+function toast(text, sub, ms = 1300, bad = false) {
+  $("toast").classList.toggle("bad", bad);
   $("toast").innerHTML = `${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ""}`;
   $("toast").classList.add("on");
   clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.remove("on"), ms);
@@ -250,7 +323,7 @@ function onEvent(e) {
   else if (e.type === "goal") {
     sfx.net();
     if (e.team === 0) { sfx.cheer(); buzz([40, 40, 80]); toast(e.own ? "Own goal!" : "Goal!", e.own ? "" : `${e.scorer}${e.assist ? ` · assist ${e.assist}` : ""}`, 2000); }
-    else { sfx.groan(); buzz(60); toast("Conceded", e.own ? "Own goal" : e.scorer, 1600); }
+    else { sfx.groan(); buzz(60); toast("Conceded", e.own ? "Own goal" : e.scorer, 1600, true); }
     setTimeout(() => sfx.whistle(false), 1900);
   } else if (e.type === "fulltime") {
     sfx.whistle(true);
@@ -266,14 +339,14 @@ function onTick(s) {
   const c = Math.ceil(s.clock), cl = `${Math.floor(c / 60)}:${String(c % 60).padStart(2, "0")}`;
   if (hudCache.cl !== cl) { $("hClock").textContent = cl; hudCache.cl = cl; }
   const st = me ? Math.round(me.stam * 100) : 100;
-  if (hudCache.st !== st) { $("stamFill").style.width = `${st}%`; $("stamFill").style.background = st < 25 ? "#e8483b" : "var(--ink)"; hudCache.st = st; }
+  if (hudCache.st !== st) { $("stamFill").style.width = `${st}%`; $("stamFill").style.background = st < 25 ? "#ff5470" : "var(--cyan)"; hudCache.st = st; }
   const lab = me && s.ball.owner === me ? "PASS" : "TACKLE";
   if (hudCache.lab !== lab) { $("bPrim").textContent = lab; hudCache.lab = lab; }
   const ch = s.charge == null ? -1 : Math.min(1, s.charge);
   if (hudCache.ch !== ch) {
     const r = $("ring");
     if (ch < 0) r.classList.remove("on");
-    else { r.classList.add("on"); r.style.background = `conic-gradient(${ch > 0.88 ? "#e8483b" : "#1fa45a"} ${ch * 360}deg, transparent 0)`; r.style.webkitMask = r.style.mask = "radial-gradient(circle, transparent 54px, #000 55px)"; }
+    else { r.classList.add("on"); r.style.background = `conic-gradient(${ch > 0.88 ? "#ff5470" : "#36e3ff"} ${ch * 360}deg, transparent 0)`; r.style.webkitMask = r.style.mask = "radial-gradient(circle, transparent 57px, #000 58px)"; }
     hudCache.ch = ch;
   }
 }
@@ -287,9 +360,13 @@ async function endMatch() {
   const sa = a === 0 ? s.score[0] : s.score[1], sb = a === 0 ? s.score[1] : s.score[0];
   const res = record(n, sa, sb, { userGoals });
   const pts = s.score[0] > s.score[1] ? 3 : s.score[0] === s.score[1] ? 1 : 0;
+  const xp = (pts === 3 ? 40 : pts === 1 ? 20 : 10) + userGoals * 15;
+  n.xp = (n.xp || 0) + xp;
+  if (pts === 3) prog.wins++;
+  prog.goals += userGoals; saveProg();
   mt = null;
-  renderBetween(res, true, { sub: `${pts} ${pts === 1 ? "point" : "points"}${userGoals ? ` · you scored ${userGoals}` : ""}` });
-  if (supa && state.user && state.sessionId) {
+  renderBetween(res, true, { sub: `+${xp} XP${userGoals ? ` · you scored ${userGoals}` : ""}` });
+  if (supa && state.user && state.sessionId && state.linked) {
     try { await supa.rpc("sb_submit", { _s: state.sessionId, _mode: "match", _score: pts, _duration: P.DUR, _meta: { gf: s.score[0], ga: s.score[1], goals: userGoals, game: "football5" } }); } catch (_) {}
   }
 }
@@ -300,7 +377,19 @@ function endNight() {
   $("noPts").textContent = `${n.yourPoints} pts`;
   $("noLine").textContent = won >= 4 ? "You ran the pitch tonight" : won >= 2 ? "Solid night" : "Tough night — go again";
   $("noW").textContent = won; $("noG").textContent = n.yourGoals; $("noS").textContent = n.bestStreak;
-  if (state.user && state.sessionId) { $("noBoardCard").style.display = "block"; loadBoard($("noBoard")); } else $("noBoardCard").style.display = "none";
+  if (n.yourPlayed > 0) {
+    const bonus = 30;
+    const before = levelOf(prog.xp);
+    const ups = addXp((n.xp || 0) + bonus);
+    prog.nights++; prog.bestStreak = Math.max(prog.bestStreak, n.bestStreak); saveProg();
+    const L = levelOf(prog.xp);
+    $("noXp").textContent = `+${(n.xp || 0) + bonus} XP`;
+    $("noLvl").textContent = ups ? `Level ${L.level}! +${ups} skill point${ups > 1 ? "s" : ""}` : `Level ${L.level}`;
+    $("noXpBar").style.width = `${Math.round((before.level === L.level ? before.into / before.need : 0) * 100)}%`;
+    setTimeout(() => ($("noXpBar").style.width = `${Math.round((L.into / L.need) * 100)}%`), 250);
+    if (ups && !myCard().real) setTimeout(() => openLevelUp(true), 1100);
+  }
+  if (state.user && state.sessionId && state.linked) { $("noBoardCard").style.display = "block"; loadBoard($("noBoard")); } else $("noBoardCard").style.display = "none";
   show("nightover");
 }
 $("again").onclick = () => $("goFootball").onclick();

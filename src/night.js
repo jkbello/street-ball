@@ -2,7 +2,7 @@
 // 90-second matches, winner stays on, the next team comes in.
 import { create, step, rng } from "./engine5.js";
 
-export const TEAM_COLORS = ["#1fa45a", "#e8483b", "#2e86de", "#f2c230"];
+export const TEAM_COLORS = ["#c8ff2e", "#ff5470", "#36e3ff", "#ffcc33"];
 export const NIGHT_MATCHES = 5; // matches your team plays in one night
 
 const FILLER = ["Musa", "Chidi", "Seyi", "Ibrahim", "Tobi", "Emeka", "Yusuf", "Femi", "Sani", "Kunle", "Bayo", "Uche", "Dayo", "Ahmed", "Obi"];

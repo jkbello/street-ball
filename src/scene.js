@@ -22,14 +22,14 @@ export function startMatch(parent, s, opts) {
       this.ball = this.add.image(0, 0, "ball").setDepth(30);
       this.ring = this.add.image(0, 0, "ring").setDepth(4).setTint(0xffffff);
       this.arrow = this.add.image(0, 0, "arrow").setDepth(29).setAlpha(0.9);
-      this.label = this.add.text(0, 0, "", { fontFamily: "Inter, sans-serif", fontStyle: "600", fontSize: "22px", color: "#ffffff", stroke: "#0b1410", strokeThickness: 5 }).setOrigin(0.5, 1).setDepth(40);
+      this.label = this.add.text(0, 0, "", { fontFamily: "Lilita One, sans-serif", fontSize: "22px", color: "#ffffff", stroke: "#110b2b", strokeThickness: 6 }).setOrigin(0.5, 1).setDepth(40);
       this.confetti = this.add.particles(0, 0, "dot", {
         speed: { min: 180, max: 520 }, angle: { min: 200, max: 340 }, gravityY: 600, lifespan: 1600,
         scale: { start: 1, end: 0.4 }, quantity: 0, emitting: false, rotate: { min: 0, max: 360 },
       }).setDepth(50);
       const cam = this.cameras.main;
       cam.setBounds(-M * PX, -M * PX - 40, (P.W + 2 * M) * PX, (P.L + 2 * M) * PX + 80);
-      cam.setBackgroundColor("#173d24");
+      cam.setBackgroundColor("#110b2b");
       this.fit();
       this.scale.on("resize", () => this.fit());
       cam.centerOn((P.W / 2) * PX, (P.L / 2) * PX);
@@ -75,9 +75,9 @@ export function startMatch(parent, s, opts) {
     drawPitch() {
       const g = this.add.graphics().setDepth(0);
       const W = P.W * PX, L = P.L * PX;
-      g.fillStyle(0x1f5a32, 1); g.fillRect(-M * PX, -M * PX, W + 2 * M * PX, L + 2 * M * PX);
+      g.fillStyle(0x1a1240, 1); g.fillRect(-M * PX, -M * PX, W + 2 * M * PX, L + 2 * M * PX);
       const bands = 12, bh = L / bands;
-      for (let i = 0; i < bands; i++) { g.fillStyle(i % 2 ? 0x2e7d45 : 0x34894c, 1); g.fillRect(0, i * bh, W, bh); }
+      for (let i = 0; i < bands; i++) { g.fillStyle(i % 2 ? 0x2f9a4f : 0x37a95a, 1); g.fillRect(0, i * bh, W, bh); }
       g.lineStyle(4, 0xf4f1ea, 0.92);
       g.strokeRect(0, 0, W, L);
       g.lineBetween(0, L / 2, W, L / 2);
@@ -100,8 +100,10 @@ export function startMatch(parent, s, opts) {
         g.strokeRect(W / 2 - gw / 2, top, gw, depth);
       }
       // Cage walls, like the five-a-side pitches sessions play on
-      g.lineStyle(3, 0x0d1f14, 0.8);
-      g.strokeRect(-M * PX + 8, -M * PX + 8, W + 2 * M * PX - 16, L + 2 * M * PX - 16);
+      g.lineStyle(4, 0x36e3ff, 0.45);
+      g.strokeRoundedRect(-M * PX + 10, -M * PX + 10, W + 2 * M * PX - 20, L + 2 * M * PX - 20, 28);
+      g.lineStyle(2, 0xffffff, 0.06);
+      for (let x = -M * PX + 30; x < W + M * PX - 20; x += 22) { g.lineBetween(x, -M * PX + 12, x, -M * PX + 40); g.lineBetween(x, L + M * PX - 40, x, L + M * PX - 12); }
     }
 
     makePlayer(p) {
@@ -162,7 +164,7 @@ export function startMatch(parent, s, opts) {
       const me = ctrlP(s);
       if (me) {
         this.ring.setVisible(true).setPosition(me.x * PX, me.y * PX).setScale(0.75 + Math.sin(s.t * 8) * 0.04);
-        this.ring.setTint(b.owner === me ? 0xffd34d : 0xffffff);
+        this.ring.setTint(b.owner === me ? 0xc8ff2e : 0x36e3ff);
         this.label.setVisible(true).setText(me.name.split(" ")[0]).setPosition(me.x * PX, me.y * PX - 30);
         this.arrow.setVisible(true).setPosition(me.x * PX + me.fx * 36, me.y * PX + me.fy * 36).setRotation(Math.atan2(me.fy, me.fx) + Math.PI / 2);
       } else { this.ring.setVisible(false); this.label.setVisible(false); this.arrow.setVisible(false); }
@@ -179,7 +181,7 @@ export function startMatch(parent, s, opts) {
   }
 
   const game = new Phaser.Game({
-    type: Phaser.AUTO, parent, transparent: false, backgroundColor: "#173d24",
+    type: Phaser.AUTO, parent, transparent: false, backgroundColor: "#110b2b",
     scale: { mode: Phaser.Scale.RESIZE, width: parent.clientWidth, height: parent.clientHeight },
     render: { antialias: true, pixelArt: false, powerPreference: "high-performance" },
     fps: { target: 60, smoothStep: true },
