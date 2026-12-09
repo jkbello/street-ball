@@ -1,0 +1,7 @@
+{
+  "name": "street-ball",
+  "private": true,
+  "scripts": { "build": "python3 build.py", "sim": "node sim_runner.js && node sim_match.js && node sim_user.js" },
+  "dependencies": { "@supabase/supabase-js": "^2", "@fontsource/baloo-2": "^5" },
+  "devDependencies": { "esbuild": "^0.25" }
+}

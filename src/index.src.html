@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d2433">
+<title>Street Ball — for Sessions Pro players</title>
+<meta name="description" content="Dribble down the street past your real session-mates. Made for Sessions Pro players.">
+<meta property="og:title" content="Street Ball">
+<meta property="og:description" content="Dribble past your real session-mates. Made for Sessions Pro players.">
+<style>
+@font-face { font-family: "Baloo 2"; font-weight: 600; font-display: block; src: url(data:font/woff2;base64,__F600__) format("woff2"); }
+@font-face { font-family: "Baloo 2"; font-weight: 700; font-display: block; src: url(data:font/woff2;base64,__F700__) format("woff2"); }
+@font-face { font-family: "Baloo 2"; font-weight: 800; font-display: block; src: url(data:font/woff2;base64,__F800__) format("woff2"); }
+:root { --ink: #1d2433; --paper: #fff8ec; --line: #e7dcc7; --green: #1fa45a; --green-d: #157a42; --sun: #ffc93c; --red: #e8553d; --muted: #7d7466; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ink); }
+body { position: fixed; inset: 0; font: 600 16px/1.3 "Baloo 2", system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.screen { position: absolute; inset: 0; display: none; }
+.screen.on { display: block; }
+#home { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; background: linear-gradient(180deg, #64b9ea 0, #ffe3b3 260px, var(--paper) 420px); }
+.wrap { max-width: 460px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+.logo { margin: 18px 0 2px; font: 800 54px/0.9 "Baloo 2"; color: #fff; text-shadow: 0 4px 0 rgba(29,36,51,.9), 0 0 0 #000; -webkit-text-stroke: 2px var(--ink); letter-spacing: .01em; }
+.logo span { color: var(--sun); }
+.tagline { color: var(--ink); font: 700 16px "Baloo 2"; opacity: .8; margin-bottom: 14px; }
+.card { background: #fff; border-radius: 22px; padding: 14px; box-shadow: 0 4px 0 rgba(29,36,51,.12); margin-bottom: 12px; }
+.row { display: flex; align-items: center; gap: 10px; }
+.grow { flex: 1; min-width: 0; }
+.small { font: 600 13px "Baloo 2"; color: var(--muted); }
+.btn { height: 52px; border: 0; border-radius: 16px; padding: 0 18px; font: 800 18px "Baloo 2"; }
+.btn.primary { background: var(--green); color: #fff; box-shadow: 0 4px 0 var(--green-d); }
+.btn.primary:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--green-d); }
+.btn.dark { background: var(--ink); color: #fff; }
+.btn.ghost { background: #fff; border: 2px solid var(--line); }
+.btn.block { width: 100%; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; touch-action: pan-x; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; height: 38px; padding: 0 14px; border-radius: 99px; border: 2px solid var(--line); background: #fff; font: 700 14px "Baloo 2"; }
+.chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.mode { position: relative; overflow: hidden; border-radius: 24px; padding: 18px; color: #fff; margin-bottom: 12px; min-height: 150px; display: flex; flex-direction: column; justify-content: flex-end; box-shadow: 0 5px 0 rgba(29,36,51,.25); border: 0; width: 100%; text-align: left; }
+.mode h2 { margin: 0; font: 800 34px/0.95 "Baloo 2"; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+.mode p { margin: 4px 0 0; font: 600 15px "Baloo 2"; opacity: .95; }
+.mode .meta { position: absolute; top: 14px; right: 14px; background: rgba(0,0,0,.28); border-radius: 99px; padding: 4px 10px; font: 700 13px "Baloo 2"; }
+.mode.run { background: linear-gradient(135deg, #2e86de, #1fa45a); }
+.mode.match { background: linear-gradient(135deg, #e8553d, #8e44ad); }
+.mode[disabled] { filter: grayscale(.5); opacity: .8; }
+.stat { text-align: center; flex: 1; }
+.stat b { display: block; font: 800 26px/1 "Baloo 2"; }
+.kits { display: flex; gap: 10px; overflow-x: auto; padding: 4px 0; scrollbar-width: none; touch-action: pan-x; }
+.kit { flex: none; width: 74px; border: 2px solid var(--line); background: #fff; border-radius: 16px; padding: 8px 4px 6px; text-align: center; font: 700 11px/1.1 "Baloo 2"; }
+.kit i { display: block; width: 34px; height: 38px; margin: 0 auto 4px; border-radius: 8px 8px 10px 10px; }
+.kit.on { border-color: var(--green); background: #e7f6ed; }
+.kit[disabled] { opacity: .45; }
+#play canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#play { touch-action: none; }
+.hud { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
+.hud .score { font: 800 46px/1 "Baloo 2"; color: #fff; -webkit-text-stroke: 2px var(--ink); text-shadow: 0 3px 0 var(--ink); }
+.pause { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border-radius: 14px; border: 0; background: rgba(255,255,255,.8); font: 800 16px "Baloo 2"; z-index: 3; }
+.pads { position: absolute; left: 0; right: 0; bottom: 0; max-width: calc(100vh * 0.62); margin: 0 auto; display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 8px; padding: 0 10px max(12px, env(safe-area-inset-bottom)); pointer-events: none; }
+.pad { height: 64px; border-radius: 18px; background: rgba(29,36,51,.38); color: #fff; display: grid; place-items: center; font: 800 18px "Baloo 2"; border: 2px solid rgba(255,255,255,.35); transition: background .08s; }
+.pad.due { background: rgba(255,201,60,.95); color: var(--ink); transform: scale(1.06); }
+.pad.hit { background: rgba(255,201,60,.75); color: var(--ink); }
+.sheet { position: absolute; inset: 0; display: none; align-items: flex-end; justify-content: center; background: rgba(20,24,36,.45); z-index: 10; }
+.sheet.on { display: flex; }
+.sheet .panel { width: min(460px, 100%); max-height: 92%; overflow-y: auto; background: var(--paper); border-radius: 26px 26px 0 0; padding: 18px 16px max(16px, env(safe-area-inset-bottom)); touch-action: pan-y; animation: up .32s cubic-bezier(.2,.9,.25,1.1); }
+@keyframes up { from { transform: translateY(40%); opacity: .4; } }
+.kicker { font: 800 13px "Baloo 2"; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); text-align: center; }
+.big { font: 800 78px/0.95 "Baloo 2"; text-align: center; }
+.cause { text-align: center; font: 800 22px "Baloo 2"; color: var(--red); }
+.board { margin-top: 10px; }
+.brow { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 12px; font: 700 16px "Baloo 2"; }
+.brow.me { background: #fff0c2; }
+.brow .rk { width: 22px; color: var(--muted); }
+.brow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crown { color: #c99700; }
+input.f { width: 100%; height: 50px; border-radius: 14px; border: 2px solid var(--line); padding: 0 14px; font: 700 17px "Baloo 2"; margin-bottom: 8px; user-select: text; -webkit-user-select: text; background: #fff; }
+.err { color: var(--red); font: 700 14px "Baloo 2"; min-height: 20px; }
+.toast { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font: 800 30px "Baloo 2"; color: var(--sun); -webkit-text-stroke: 2px var(--ink); text-shadow: 0 3px 0 var(--ink); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; text-align: center; line-height: 1; }
+.toast small { display: block; font-size: 16px; color: #fff; -webkit-text-stroke: 1px var(--ink); margin-top: 4px; }
+.toast.on { opacity: 1; }
+.hint { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 150px); transition: opacity .3s; text-align: center; color: #fff; font: 800 20px "Baloo 2"; -webkit-text-stroke: 1px var(--ink); text-shadow: 0 2px 0 var(--ink); pointer-events: none; }
+.hint small { display: block; font-size: 15px; -webkit-text-stroke: 0; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+#hint2 { top: auto; bottom: calc(env(safe-area-inset-bottom) + 175px); }
+.soon { background: rgba(255,255,255,.9); color: var(--ink); }
+#match canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#match { touch-action: none; background: #1b2a22; }
+.mhud { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(400px, 100%); padding: 0 64px 0 12px; display: flex; align-items: center; justify-content: space-between; color: #fff; pointer-events: none; }
+.mhud .team { display: flex; align-items: center; gap: 6px; font: 800 15px "Baloo 2"; width: 90px; }
+.mhud .team.r { justify-content: flex-end; }
+.mhud .team b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mhud .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--green); border: 2px solid #fff; flex: none; }
+.mhud .sc { text-align: center; font: 800 34px/1 "Baloo 2"; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; justify-content: center; width: 110px; }
+.mhud .clock { width: 100%; font: 700 13px "Baloo 2"; opacity: .85; }
+.stick { position: absolute; left: max(18px, calc(50% - min(200px, 50%) + 18px)); bottom: max(26px, env(safe-area-inset-bottom)); width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.3); pointer-events: none; }
+.knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255,255,255,.8); box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+.mbtns { position: absolute; right: max(14px, calc(50% - min(200px, 50%) + 14px)); bottom: max(22px, env(safe-area-inset-bottom)); display: flex; gap: 12px; align-items: flex-end; }
+.mb { border: 0; border-radius: 50%; font: 800 15px "Baloo 2"; color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.3); touch-action: none; }
+.mb.prim { width: 92px; height: 92px; background: var(--green); }
+.mb.prim.tackle { background: var(--red); }
+.mb.shoot { width: 76px; height: 76px; background: #2e86de; margin-bottom: 40px; }
+.mb.shoot[disabled] { opacity: .45; }
+.mb.shoot.sw { background: #5d6b82; }
+.mb:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+.rhud { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; display: grid; gap: 6px; pointer-events: none; }
+.combo { background: rgba(29,36,51,.75); color: #fff; border-radius: 14px; padding: 3px 10px 5px; min-width: 64px; text-align: center; transition: transform .15s; }
+.combo b { font: 800 24px/1 "Baloo 2"; color: var(--sun); }
+.combo.hot { transform: scale(1.15); }
+.pips { display: flex; gap: 3px; justify-content: center; margin-top: 2px; }
+.pips i { width: 8px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.3); }
+.pips i.on { background: var(--sun); }
+.coins { display: flex; align-items: center; gap: 5px; background: rgba(29,36,51,.75); color: #fff; border-radius: 14px; padding: 4px 10px; font: 800 16px "Baloo 2"; }
+.cn { font-style: normal; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #ffd84a; color: #b07c09; font: 800 13px "Baloo 2"; }
+.pw { display: flex; gap: 6px; }
+.pw span { background: rgba(29,36,51,.75); color: #fff; border-radius: 12px; padding: 3px 8px; font: 800 13px "Baloo 2"; }
+.lvl { width: 46px; height: 46px; border-radius: 14px; background: var(--ink); color: var(--sun); display: grid; place-items: center; font: 800 22px "Baloo 2"; flex: none; }
+.xpbar { height: 8px; border-radius: 6px; background: #eee3cf; overflow: hidden; margin-top: 4px; }
+.xpbar i { display: block; height: 100%; background: var(--green); width: 0; transition: width .4s; }
+.mis { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px dashed var(--line); }
+.mis:first-child { border-top: 0; }
+.mis .tick { width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--line); display: grid; place-items: center; font: 800 14px "Baloo 2"; flex: none; }
+.mis.done .tick { background: var(--green); border-color: var(--green); color: #fff; }
+.mis .rw { font: 800 13px "Baloo 2"; color: #b07c09; }
+.mis .pr { font: 700 12px "Baloo 2"; color: var(--muted); }
+.shopi { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 16px; padding: 10px 12px; margin-bottom: 8px; }
+.shopi .lv { display: flex; gap: 3px; margin-top: 3px; }
+.shopi .lv i { width: 14px; height: 6px; border-radius: 3px; background: #eee3cf; }
+.shopi .lv i.on { background: var(--green); }
+.shopi button { height: 42px; border-radius: 12px; border: 0; background: var(--green); color: #fff; font: 800 15px "Baloo 2"; padding: 0 12px; min-width: 84px; }
+.shopi button[disabled] { background: #cfc6b5; }
+.pill2 { background: #fff; border: 2px solid var(--line); border-radius: 99px; padding: 4px 12px; font: 700 15px "Baloo 2"; }
+.linkish { background: none; border: 0; text-decoration: underline; color: var(--muted); font: 700 14px "Baloo 2"; padding: 8px; }
+</style>
+</head>
+<body>
+<section class="screen on" id="home">
+  <div class="wrap">
+    <div class="logo">STREET<br><span>BALL</span></div>
+    <div class="tagline">Made for Sessions Pro players. Your real session-mates are in the game.</div>
+
+    <div class="card" id="acct"></div>
+
+    <div class="card" id="progCard">
+      <div class="row"><div class="lvl" id="lvlBadge">1</div><div class="grow"><b id="lvlTitle">Level 1</b><div class="xpbar"><i id="xpFill"></i></div></div>
+        <button class="btn ghost" id="openShop" style="height:44px;font-size:15px">Shop · <span id="wallet">₦0</span></button></div>
+      <div class="small" style="margin:10px 0 4px">Missions</div>
+      <div id="missions"></div>
+    </div>
+    <button class="mode run" id="goRun">
+      <span class="meta" id="runMeta">Best 0 m</span>
+      <h2>Dribble Run</h2>
+      <p>Dodge okadas, kekes and market stalls. Flick over gutters and nutmeg your session-mates. Build combos, grab power-ups, and beat the keeper when a goal chance comes.</p>
+    </button>
+    <button class="mode match" id="goMatch">
+      <span class="meta" id="matchMeta">2 min</span>
+      <h2>3-a-side</h2>
+      <p>Short matches with your session-mates as teammates and opponents, rated from their real goals.</p>
+    </button>
+
+    <div class="card" id="kitCard">
+      <div class="row"><b class="grow">Your kit</b><span class="small" id="kitHint"></span></div>
+      <div class="kits" id="kits"></div>
+    </div>
+    <div class="card" id="boardCard" style="display:none">
+      <div class="row"><b class="grow" id="boardTitle">This week</b>
+        <button class="chip on" id="bWeek">Week</button><button class="chip" id="bAll">All time</button></div>
+      <div class="board" id="homeBoard"></div>
+    </div>
+    <p class="small" style="text-align:center">Street Ball is a Sessions Pro side game. No money, just bragging rights.</p>
+  </div>
+</section>
+
+<section class="screen" id="play">
+  <canvas id="cv"></canvas>
+  <div class="hud"><div class="score" id="hudScore">0</div></div>
+  <div class="rhud">
+    <div class="combo" id="combo"><b id="comboX">x1</b><span class="pips" id="comboPips"></span></div>
+    <div class="coins"><i class="cn">₦</i><b id="coinN">0</b></div>
+    <div class="pw" id="pwBar"></div>
+  </div>
+  <button class="pause" id="pauseBtn" aria-label="Pause">II</button>
+  <div class="toast" id="toast"></div>
+  <div class="hint" id="hint">Tap left or right to switch lanes<small>Tap the middle to flick the ball over gutters and tackles</small></div>
+  <div class="pads"><div class="pad" id="pL">◀</div><div class="pad" id="pF">FLICK</div><div class="pad" id="pR">▶</div></div>
+</section>
+
+<section class="screen" id="match">
+  <canvas id="cv2"></canvas>
+  <div class="mhud">
+    <div class="team"><span class="dot" id="kitDot"></span><b>YOU</b></div>
+    <div class="sc"><b id="sc0">0</b><span>–</span><b id="sc1">0</b><div class="clock" id="clock">2:00</div></div>
+    <div class="team r"><b id="oppName">THEM</b><span class="dot" style="background:#e8553d"></span></div>
+  </div>
+  <button class="pause" id="pauseBtn2" aria-label="Pause">II</button>
+  <div class="toast" id="toast2"></div>
+  <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
+  <div class="mbtns">
+    <button class="mb shoot" id="bShoot">SHOOT</button>
+    <button class="mb prim" id="bPrim">PASS</button>
+  </div>
+  <div class="hint" id="hint2">Drag on the left to move · push fully to sprint<small>Hold SHOOT to power up, aim with the stick. No ball? TACKLE or SWITCH player.</small></div>
+</section>
+
+<div class="sheet" id="ft"><div class="panel">
+  <div class="cause" id="ftRes" style="color:var(--ink)"></div>
+  <div class="big" id="ftScore">0–0</div>
+  <div class="kicker" id="ftSub">Full time</div>
+  <div class="row" style="margin:12px 0 4px">
+    <div class="stat"><b id="ftG">0</b><span class="small">Your goals</span></div>
+    <div class="stat"><b id="ftA">0</b><span class="small">Assists</span></div>
+    <div class="stat"><b id="ftPts">–</b><span class="small" id="ftPtsL">League pts</span></div>
+  </div>
+  <div class="board" id="ftBoard"></div>
+  <div style="display:grid;gap:10px;margin-top:12px">
+    <button class="btn primary block" id="rematch">PLAY AGAIN</button>
+    <a class="btn ghost block" id="share2" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)">Share on WhatsApp</a>
+    <button class="linkish" id="toHome2">Home</button>
+  </div>
+</div></div>
+
+<div class="sheet" id="lineup"><div class="panel">
+  <div class="kicker" id="luLevel">3-a-side · 2 minutes</div>
+  <div class="row" style="align-items:flex-start;margin:10px 0">
+    <div class="grow"><b style="color:var(--green-d)">Your team</b><div id="luHome"></div></div>
+    <div class="grow" style="text-align:right"><b style="color:var(--red)">Opponents</b><div id="luAway"></div></div>
+  </div>
+  <p class="small" style="text-align:center">Your real session-mates, rated from their real goals and assists. Win to climb a level; lose and you drop one.</p>
+  <button class="btn primary block" id="kickoff">KICK OFF</button>
+</div></div>
+
+<div class="sheet" id="over"><div class="panel">
+  <div class="cause" id="cause"></div>
+  <div class="big" id="overScore">0</div>
+  <div class="kicker" id="overSub">metres</div>
+  <div class="row" style="margin:12px 0 4px">
+    <div class="stat"><b id="stBest">0</b><span class="small">Your best</span></div>
+    <div class="stat"><b id="stBeat">0</b><span class="small">Nutmegs</span></div>
+    <div class="stat"><b id="stRank">–</b><span class="small" id="stRankL">Session rank</span></div>
+  </div>
+  <div class="row" style="margin:6px 0 2px">
+    <div class="stat"><b id="stGoals">0</b><span class="small">Goals</span></div>
+    <div class="stat"><b id="stCombo">x1</b><span class="small">Best combo</span></div>
+    <div class="stat"><b id="stCoins">₦0</b><span class="small">Coins</span></div>
+  </div>
+  <div id="overMissions"></div>
+  <div class="board" id="overBoard"></div>
+  <div style="display:grid;gap:10px;margin-top:12px">
+    <button class="btn primary block" id="again">AGAIN</button>
+    <a class="btn ghost block" id="share" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)">Challenge on WhatsApp</a>
+    <button class="linkish" id="toHome">Home</button>
+  </div>
+</div></div>
+
+<div class="sheet" id="shop"><div class="panel">
+  <div class="kicker">Kit bag</div>
+  <p class="small" style="text-align:center;margin:2px 0 10px">Spend coins from your runs. Upgrades last for every run.</p>
+  <div class="row" style="justify-content:center;margin-bottom:8px"><span class="pill2">Wallet <b id="wallet2">₦0</b></span></div>
+  <div id="shopList"></div>
+  <button class="btn dark block" id="closeShop" style="margin-top:12px">Done</button>
+</div></div>
+
+<div class="sheet" id="paused"><div class="panel">
+  <div class="big" style="font-size:44px">Paused</div>
+  <div style="display:grid;gap:10px;margin-top:14px">
+    <button class="btn primary block" id="resume">Continue</button>
+    <button class="btn ghost block" id="quit">End run</button>
+  </div>
+</div></div>
+
+<div class="sheet" id="signin"><div class="panel">
+  <div class="kicker">Sign in with your Sessions Pro account</div>
+  <p class="small" style="text-align:center;margin:4px 0 12px">Same account as Sessions Pro. Your sessions and session-mates load automatically.</p>
+  <button class="btn dark block" id="google" style="margin-bottom:12px">Continue with Google</button>
+  <div id="pwBox">
+    <input class="f" id="em" type="email" placeholder="Email" autocomplete="email">
+    <input class="f" id="pw" type="password" placeholder="Password" autocomplete="current-password">
+    <button class="btn primary block" id="pwGo">Sign in</button>
+    <button class="linkish" id="codeMode">No password? Email me a code</button>
+  </div>
+  <div id="codeBox" style="display:none">
+    <input class="f" id="em2" type="email" placeholder="Email" autocomplete="email">
+    <button class="btn primary block" id="sendCode">Send code</button>
+    <input class="f" id="code" inputmode="numeric" placeholder="6-digit code" style="margin-top:8px;display:none">
+    <button class="btn primary block" id="verify" style="display:none">Verify</button>
+  </div>
+  <div class="err" id="err"></div>
+  <button class="linkish" id="closeSignin">Not now</button>
+</div></div>
+<script>__APP__</script>
+</body>
+</html>
