@@ -1,16 +1,19 @@
-# Street Ball
+# Sessions Games
 
-A street football game for Sessions Pro players. Play it at **https://games.sessionspro.app/**
+Games for [Sessions Pro](https://sessionspro.app) players, at **https://games.sessionspro.app/**.
 
-- **Dribble Run**: run with the ball down a Nigerian street. Dodge okadas, kekes and market stalls, flick over gutters, nutmeg your real session-mates, build combos, grab power-ups and beat the keeper at goal chances.
-- **3-a-side**: two-minute cage matches with keepers. Your real session-mates are your teammates and opponents, rated from their real goals and assists. Climb a 10-level ladder.
+Your real session-mates are in the game as player cards, rated from their real goals, assists, attendance and teammate ratings in Sessions Pro.
 
-Sign in with your Sessions Pro account to get your session-mates, kits earned from your real goals, and your session's leaderboards. Data lives in the shared Jikam Supabase project (`street_ball` schema, called through `public.sb_*` functions). No money, just bragging rights.
+- **Football (5v5):** 90-second matches, winner stays on, the next team comes in — run like a real session night.
+- Basketball 3x3, padel and badminton are coming, one at a time, on the same pattern.
 
-## Develop
+## Build
+
 ```
 cd src
-npm install
-npm run build   # writes ../index.html
-npm run sim     # balance checks with simulated players
+npm i phaser@3 @supabase/supabase-js esbuild @fontsource/bebas-neue @fontsource/inter
+python3 build.py        # writes ../index.html, one self-contained page
+node sim5.mjs           # balance check for the match engine
 ```
+
+Operated by JIKAM NIG LTD, Abuja. Formerly Street Ball.

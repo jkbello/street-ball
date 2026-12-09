@@ -1,7 +1,12 @@
 {
-  "name": "street-ball",
+  "name": "sessions-games",
   "private": true,
-  "scripts": { "build": "python3 build.py", "sim": "node sim_runner.js && node sim_match.js && node sim_user.js" },
-  "dependencies": { "@supabase/supabase-js": "^2", "@fontsource/baloo-2": "^5" },
-  "devDependencies": { "esbuild": "^0.25" }
+  "type": "module",
+  "dependencies": {
+    "@fontsource/bebas-neue": "^5.3.1",
+    "@fontsource/inter": "^5.3.1",
+    "@supabase/supabase-js": "^2.120.0",
+    "esbuild": "^0.28.2",
+    "phaser": "^3.90.0"
+  }
 }

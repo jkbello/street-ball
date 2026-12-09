@@ -1,291 +1,224 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#1d2433">
-<title>Street Ball — for Sessions Pro players</title>
-<meta name="description" content="Dribble down the street past your real session-mates. Made for Sessions Pro players.">
-<meta property="og:title" content="Street Ball">
-<meta property="og:description" content="Dribble past your real session-mates. Made for Sessions Pro players.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#121110">
+<title>Sessions Games — play with your session</title>
+<meta name="description" content="Football games for Sessions Pro players. Your real session-mates are in the game, rated from their real goals, assists and teammate votes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121110'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23EEEAE2'/%3E%3C/svg%3E">
 <style>
-@font-face { font-family: "Baloo 2"; font-weight: 600; font-display: block; src: url(data:font/woff2;base64,__F600__) format("woff2"); }
-@font-face { font-family: "Baloo 2"; font-weight: 700; font-display: block; src: url(data:font/woff2;base64,__F700__) format("woff2"); }
-@font-face { font-family: "Baloo 2"; font-weight: 800; font-display: block; src: url(data:font/woff2;base64,__F800__) format("woff2"); }
-:root { --ink: #1d2433; --paper: #fff8ec; --line: #e7dcc7; --green: #1fa45a; --green-d: #157a42; --sun: #ffc93c; --red: #e8553d; --muted: #7d7466; }
+@font-face { font-family: "Bebas Neue"; font-weight: 400; src: url(data:font/woff2;base64,__BEBAS__) format("woff2"); font-display: swap; }
+@font-face { font-family: "Inter"; font-weight: 400; src: url(data:font/woff2;base64,__I400__) format("woff2"); font-display: swap; }
+@font-face { font-family: "Inter"; font-weight: 600; src: url(data:font/woff2;base64,__I600__) format("woff2"); font-display: swap; }
+@font-face { font-family: "Inter"; font-weight: 800; src: url(data:font/woff2;base64,__I800__) format("woff2"); font-display: swap; }
+:root { --bg: #121110; --card: #1a1917; --card2: #22201e; --ink: #eeeae2; --muted: #8e8a83; --gold: #c9b98f; --line: rgba(238,234,226,.09); --line2: rgba(238,234,226,.2); --green: #1fa45a; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ink); }
-body { position: fixed; inset: 0; font: 600 16px/1.3 "Baloo 2", system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
-button { font: inherit; color: inherit; cursor: pointer; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+body { position: fixed; inset: 0; font: 400 15px/1.4 Inter, system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; overflow: hidden; }
+h1, h2, h3, .d { font-family: "Bebas Neue", system-ui, sans-serif; font-weight: 400; letter-spacing: .02em; text-transform: uppercase; line-height: 1.02; margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
 .screen { position: absolute; inset: 0; display: none; }
 .screen.on { display: block; }
-#home { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; background: linear-gradient(180deg, #64b9ea 0, #ffe3b3 260px, var(--paper) 420px); }
-.wrap { max-width: 460px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
-.logo { margin: 18px 0 2px; font: 800 54px/0.9 "Baloo 2"; color: #fff; text-shadow: 0 4px 0 rgba(29,36,51,.9), 0 0 0 #000; -webkit-text-stroke: 2px var(--ink); letter-spacing: .01em; }
-.logo span { color: var(--sun); }
-.tagline { color: var(--ink); font: 700 16px "Baloo 2"; opacity: .8; margin-bottom: 14px; }
-.card { background: #fff; border-radius: 22px; padding: 14px; box-shadow: 0 4px 0 rgba(29,36,51,.12); margin-bottom: 12px; }
+.scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; height: 100%; }
+.wrap { max-width: 460px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 18px max(28px, env(safe-area-inset-bottom)); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-top: 14px; }
+.eyebrow { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.small { font-size: 13px; color: var(--muted); }
 .row { display: flex; align-items: center; gap: 10px; }
 .grow { flex: 1; min-width: 0; }
-.small { font: 600 13px "Baloo 2"; color: var(--muted); }
-.btn { height: 52px; border: 0; border-radius: 16px; padding: 0 18px; font: 800 18px "Baloo 2"; }
-.btn.primary { background: var(--green); color: #fff; box-shadow: 0 4px 0 var(--green-d); }
-.btn.primary:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--green-d); }
-.btn.dark { background: var(--ink); color: #fff; }
-.btn.ghost { background: #fff; border: 2px solid var(--line); }
-.btn.block { width: 100%; }
-.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; touch-action: pan-x; }
-.chips::-webkit-scrollbar { display: none; }
-.chip { flex: none; height: 38px; padding: 0 14px; border-radius: 99px; border: 2px solid var(--line); background: #fff; font: 700 14px "Baloo 2"; }
-.chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
-.mode { position: relative; overflow: hidden; border-radius: 24px; padding: 18px; color: #fff; margin-bottom: 12px; min-height: 150px; display: flex; flex-direction: column; justify-content: flex-end; box-shadow: 0 5px 0 rgba(29,36,51,.25); border: 0; width: 100%; text-align: left; }
-.mode h2 { margin: 0; font: 800 34px/0.95 "Baloo 2"; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
-.mode p { margin: 4px 0 0; font: 600 15px "Baloo 2"; opacity: .95; }
-.mode .meta { position: absolute; top: 14px; right: 14px; background: rgba(0,0,0,.28); border-radius: 99px; padding: 4px 10px; font: 700 13px "Baloo 2"; }
-.mode.run { background: linear-gradient(135deg, #2e86de, #1fa45a); }
-.mode.match { background: linear-gradient(135deg, #e8553d, #8e44ad); }
-.mode[disabled] { filter: grayscale(.5); opacity: .8; }
-.stat { text-align: center; flex: 1; }
-.stat b { display: block; font: 800 26px/1 "Baloo 2"; }
-.kits { display: flex; gap: 10px; overflow-x: auto; padding: 4px 0; scrollbar-width: none; touch-action: pan-x; }
-.kit { flex: none; width: 74px; border: 2px solid var(--line); background: #fff; border-radius: 16px; padding: 8px 4px 6px; text-align: center; font: 700 11px/1.1 "Baloo 2"; }
-.kit i { display: block; width: 34px; height: 38px; margin: 0 auto 4px; border-radius: 8px 8px 10px 10px; }
-.kit.on { border-color: var(--green); background: #e7f6ed; }
-.kit[disabled] { opacity: .45; }
-#play canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
-#play { touch-action: none; }
-.hud { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
-.hud .score { font: 800 46px/1 "Baloo 2"; color: #fff; -webkit-text-stroke: 2px var(--ink); text-shadow: 0 3px 0 var(--ink); }
-.pause { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border-radius: 14px; border: 0; background: rgba(255,255,255,.8); font: 800 16px "Baloo 2"; z-index: 3; }
-.pads { position: absolute; left: 0; right: 0; bottom: 0; max-width: calc(100vh * 0.62); margin: 0 auto; display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 8px; padding: 0 10px max(12px, env(safe-area-inset-bottom)); pointer-events: none; }
-.pad { height: 64px; border-radius: 18px; background: rgba(29,36,51,.38); color: #fff; display: grid; place-items: center; font: 800 18px "Baloo 2"; border: 2px solid rgba(255,255,255,.35); transition: background .08s; }
-.pad.due { background: rgba(255,201,60,.95); color: var(--ink); transform: scale(1.06); }
-.pad.hit { background: rgba(255,201,60,.75); color: var(--ink); }
-.sheet { position: absolute; inset: 0; display: none; align-items: flex-end; justify-content: center; background: rgba(20,24,36,.45); z-index: 10; }
+.btn { height: 54px; width: 100%; border-radius: 14px; font-weight: 600; font-size: 16px; }
+.btn.primary { background: var(--ink); color: var(--bg); }
+.btn.primary:active { transform: translateY(1px); opacity: .9; }
+.btn.ghost { border: 1px solid var(--line2); }
+.btn[disabled] { opacity: .4; }
+.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; padding: 2px 0; }
+.chip { height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line2); white-space: nowrap; font-size: 14px; }
+.chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand i { width: 34px; height: 34px; border-radius: 10px; background: var(--ink); display: grid; place-items: center; }
+.brand i b { width: 16px; height: 16px; border-radius: 50%; background: var(--bg); }
+.games { display: grid; gap: 12px; margin-top: 18px; }
+.game { position: relative; display: flex; align-items: flex-end; min-height: 132px; border-radius: 20px; padding: 18px; text-align: left; overflow: hidden; border: 1px solid var(--line); }
+.game h2 { font-size: 40px; }
+.game > div { max-width: 64%; }
+.game > div > h2, .game > div > .small { position: relative; }
+.game .tag { position: absolute; top: 14px; right: 14px; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; background: rgba(18,17,16,.55); }
+.game.football { background: linear-gradient(135deg, #1f6b3b, #0f3a22 70%); }
+.game.basket { background: linear-gradient(135deg, #8a4a1e, #3b1f0c 70%); }
+.game.padel { background: linear-gradient(135deg, #1e5a8a, #0c2a3b 70%); }
+.game.badminton { background: linear-gradient(135deg, #5a3a8a, #221338 70%); }
+.game.soon { opacity: .55; }
+.game .art { position: absolute; right: -10px; bottom: -14px; width: 130px; height: 130px; opacity: .9; }
+.brow { display: flex; align-items: center; gap: 10px; height: 40px; border-bottom: 1px solid var(--line); }
+.brow:last-child { border-bottom: 0; }
+.brow .rk { width: 18px; color: var(--muted); font-size: 13px; }
+.brow.me { color: var(--gold); }
+/* player card */
+.pcard { width: 150px; border-radius: 14px; padding: 2px; flex: none; }
+.pcard .in { border-radius: 12px; padding: 10px 12px 12px; }
+.pcard .ovr { font-family: "Bebas Neue"; font-size: 40px; line-height: .9; }
+.pcard .nm { font-family: "Bebas Neue"; font-size: 20px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard dl { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; margin: 6px 0 0; font-size: 11px; font-weight: 600; }
+.pcard dl div { display: flex; justify-content: space-between; }
+.pcard dd { margin: 0; font-family: "Bebas Neue"; font-size: 16px; }
+.gold { background: linear-gradient(160deg, #f3dc8a, #c9a34a 55%, #8e6b22); color: #2a1f08; }
+.silver { background: linear-gradient(160deg, #eef1f4, #b8c0c8 55%, #7d8791); color: #1c232a; }
+.bronze { background: linear-gradient(160deg, #e9b98d, #b97a4a 55%, #7a4a26); color: #2b170a; }
+/* lineup */
+.team { border-radius: 16px; border: 1px solid var(--line); background: var(--card); padding: 14px; margin-top: 12px; }
+.team.mine { border-color: var(--gold); }
+.team .hd { display: flex; align-items: center; gap: 8px; }
+.team .sw { width: 14px; height: 14px; border-radius: 4px; }
+.team ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+.team li { display: flex; justify-content: space-between; font-size: 14px; }
+.team li b { font-family: "Bebas Neue"; font-size: 18px; font-weight: 400; }
+.team li.me { color: var(--gold); }
+.queue { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.qi { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line2); font-size: 13px; }
+.res { display: flex; align-items: center; gap: 8px; height: 34px; font-size: 14px; border-bottom: 1px solid var(--line); }
+/* match */
+#match { background: #173d24; touch-action: none; }
+#stage { position: absolute; inset: 0; }
+.hud { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 0; background: rgba(18,17,16,.82); border-radius: 14px; overflow: hidden; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+.hud .tm { display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 40px; font-weight: 600; font-size: 14px; }
+.hud .tm i { width: 10px; height: 10px; border-radius: 3px; }
+.hud .sc { font-family: "Bebas Neue"; font-size: 30px; padding: 0 10px; background: var(--ink); color: var(--bg); height: 40px; display: grid; place-items: center; min-width: 64px; }
+.hud .clock { font-family: "Bebas Neue"; font-size: 20px; padding: 0 12px; color: var(--gold); min-width: 56px; text-align: center; }
+.pause { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 10px; width: 42px; height: 42px; border-radius: 12px; background: rgba(18,17,16,.75); font-weight: 800; z-index: 5; }
+.stam { position: absolute; left: 50%; transform: translateX(-50%); top: calc(max(8px, env(safe-area-inset-top)) + 46px); width: 120px; height: 5px; border-radius: 3px; background: rgba(18,17,16,.6); overflow: hidden; pointer-events: none; }
+.stam b { display: block; height: 100%; background: var(--ink); width: 100%; }
+.toast { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(.9); font-family: "Bebas Neue"; font-size: 64px; line-height: .95; text-align: center; color: var(--ink); text-shadow: 0 4px 24px rgba(0,0,0,.6); opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; white-space: nowrap; }
+.toast small { display: block; font-family: Inter; font-size: 15px; font-weight: 600; margin-top: 6px; color: var(--gold); text-shadow: 0 2px 10px rgba(0,0,0,.7); }
+.toast.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.joyzone { position: absolute; left: 0; bottom: 0; width: 50%; height: 62%; }
+.stick { position: absolute; width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%; background: rgba(18,17,16,.28); border: 2px solid rgba(238,234,226,.35); pointer-events: none; left: 90px; top: calc(100% - 120px); transition: opacity .2s; opacity: .55; }
+.stick.on { opacity: 1; }
+.knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(238,234,226,.92); box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+.pads { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 200px; height: 200px; }
+.pad { position: absolute; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; letter-spacing: .06em; color: #121110; box-shadow: 0 6px 0 rgba(0,0,0,.28), 0 10px 20px rgba(0,0,0,.25); touch-action: none; }
+.pad.press { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.28); }
+#bShoot { width: 96px; height: 96px; right: 0; bottom: 0; background: #eeeae2; font-size: 15px; }
+#bPrim { width: 76px; height: 76px; right: 108px; bottom: 6px; background: #c9b98f; }
+#bSprint { width: 66px; height: 66px; right: 20px; bottom: 112px; background: rgba(238,234,226,.75); }
+#bSprint.on { background: #1fa45a; color: #fff; }
+.ringc { position: absolute; inset: -8px; border-radius: 50%; pointer-events: none; opacity: 0; }
+.ringc.on { opacity: 1; }
+/* sheets */
+.sheet { position: absolute; inset: 0; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.55); z-index: 20; }
 .sheet.on { display: flex; }
-.sheet .panel { width: min(460px, 100%); max-height: 92%; overflow-y: auto; background: var(--paper); border-radius: 26px 26px 0 0; padding: 18px 16px max(16px, env(safe-area-inset-bottom)); touch-action: pan-y; animation: up .32s cubic-bezier(.2,.9,.25,1.1); }
-@keyframes up { from { transform: translateY(40%); opacity: .4; } }
-.kicker { font: 800 13px "Baloo 2"; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); text-align: center; }
-.big { font: 800 78px/0.95 "Baloo 2"; text-align: center; }
-.cause { text-align: center; font: 800 22px "Baloo 2"; color: var(--red); }
-.board { margin-top: 10px; }
-.brow { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 12px; font: 700 16px "Baloo 2"; }
-.brow.me { background: #fff0c2; }
-.brow .rk { width: 22px; color: var(--muted); }
-.brow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crown { color: #c99700; }
-input.f { width: 100%; height: 50px; border-radius: 14px; border: 2px solid var(--line); padding: 0 14px; font: 700 17px "Baloo 2"; margin-bottom: 8px; user-select: text; -webkit-user-select: text; background: #fff; }
-.err { color: var(--red); font: 700 14px "Baloo 2"; min-height: 20px; }
-.toast { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font: 800 30px "Baloo 2"; color: var(--sun); -webkit-text-stroke: 2px var(--ink); text-shadow: 0 3px 0 var(--ink); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; text-align: center; line-height: 1; }
-.toast small { display: block; font-size: 16px; color: #fff; -webkit-text-stroke: 1px var(--ink); margin-top: 4px; }
-.toast.on { opacity: 1; }
-.hint { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 150px); transition: opacity .3s; text-align: center; color: #fff; font: 800 20px "Baloo 2"; -webkit-text-stroke: 1px var(--ink); text-shadow: 0 2px 0 var(--ink); pointer-events: none; }
-.hint small { display: block; font-size: 15px; -webkit-text-stroke: 0; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
-#hint2 { top: auto; bottom: calc(env(safe-area-inset-bottom) + 175px); }
-.soon { background: rgba(255,255,255,.9); color: var(--ink); }
-#match canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
-#match { touch-action: none; background: #1b2a22; }
-.mhud { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(400px, 100%); padding: 0 64px 0 12px; display: flex; align-items: center; justify-content: space-between; color: #fff; pointer-events: none; }
-.mhud .team { display: flex; align-items: center; gap: 6px; font: 800 15px "Baloo 2"; width: 90px; }
-.mhud .team.r { justify-content: flex-end; }
-.mhud .team b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mhud .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--green); border: 2px solid #fff; flex: none; }
-.mhud .sc { text-align: center; font: 800 34px/1 "Baloo 2"; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; justify-content: center; width: 110px; }
-.mhud .clock { width: 100%; font: 700 13px "Baloo 2"; opacity: .85; }
-.stick { position: absolute; left: max(18px, calc(50% - min(200px, 50%) + 18px)); bottom: max(26px, env(safe-area-inset-bottom)); width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.3); pointer-events: none; }
-.knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255,255,255,.8); box-shadow: 0 3px 0 rgba(0,0,0,.25); }
-.mbtns { position: absolute; right: max(14px, calc(50% - min(200px, 50%) + 14px)); bottom: max(22px, env(safe-area-inset-bottom)); display: flex; gap: 12px; align-items: flex-end; }
-.mb { border: 0; border-radius: 50%; font: 800 15px "Baloo 2"; color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.3); touch-action: none; }
-.mb.prim { width: 92px; height: 92px; background: var(--green); }
-.mb.prim.tackle { background: var(--red); }
-.mb.shoot { width: 76px; height: 76px; background: #2e86de; margin-bottom: 40px; }
-.mb.shoot[disabled] { opacity: .45; }
-.mb.shoot.sw { background: #5d6b82; }
-.mb:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
-.rhud { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; display: grid; gap: 6px; pointer-events: none; }
-.combo { background: rgba(29,36,51,.75); color: #fff; border-radius: 14px; padding: 3px 10px 5px; min-width: 64px; text-align: center; transition: transform .15s; }
-.combo b { font: 800 24px/1 "Baloo 2"; color: var(--sun); }
-.combo.hot { transform: scale(1.15); }
-.pips { display: flex; gap: 3px; justify-content: center; margin-top: 2px; }
-.pips i { width: 8px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.3); }
-.pips i.on { background: var(--sun); }
-.coins { display: flex; align-items: center; gap: 5px; background: rgba(29,36,51,.75); color: #fff; border-radius: 14px; padding: 4px 10px; font: 800 16px "Baloo 2"; }
-.cn { font-style: normal; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #ffd84a; color: #b07c09; font: 800 13px "Baloo 2"; }
-.pw { display: flex; gap: 6px; }
-.pw span { background: rgba(29,36,51,.75); color: #fff; border-radius: 12px; padding: 3px 8px; font: 800 13px "Baloo 2"; }
-.lvl { width: 46px; height: 46px; border-radius: 14px; background: var(--ink); color: var(--sun); display: grid; place-items: center; font: 800 22px "Baloo 2"; flex: none; }
-.xpbar { height: 8px; border-radius: 6px; background: #eee3cf; overflow: hidden; margin-top: 4px; }
-.xpbar i { display: block; height: 100%; background: var(--green); width: 0; transition: width .4s; }
-.mis { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px dashed var(--line); }
-.mis:first-child { border-top: 0; }
-.mis .tick { width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--line); display: grid; place-items: center; font: 800 14px "Baloo 2"; flex: none; }
-.mis.done .tick { background: var(--green); border-color: var(--green); color: #fff; }
-.mis .rw { font: 800 13px "Baloo 2"; color: #b07c09; }
-.mis .pr { font: 700 12px "Baloo 2"; color: var(--muted); }
-.shopi { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 16px; padding: 10px 12px; margin-bottom: 8px; }
-.shopi .lv { display: flex; gap: 3px; margin-top: 3px; }
-.shopi .lv i { width: 14px; height: 6px; border-radius: 3px; background: #eee3cf; }
-.shopi .lv i.on { background: var(--green); }
-.shopi button { height: 42px; border-radius: 12px; border: 0; background: var(--green); color: #fff; font: 800 15px "Baloo 2"; padding: 0 12px; min-width: 84px; }
-.shopi button[disabled] { background: #cfc6b5; }
-.pill2 { background: #fff; border: 2px solid var(--line); border-radius: 99px; padding: 4px 12px; font: 700 15px "Baloo 2"; }
-.linkish { background: none; border: 0; text-decoration: underline; color: var(--muted); font: 700 14px "Baloo 2"; padding: 8px; }
+.sheet .panel { width: min(460px, 100%); max-height: 92%; overflow-y: auto; background: var(--card); border-radius: 24px 24px 0 0; padding: 20px 18px max(18px, env(safe-area-inset-bottom)); touch-action: pan-y; border-top: 1px solid var(--line2); }
+input { width: 100%; height: 50px; border-radius: 12px; border: 1px solid var(--line2); background: var(--bg); color: var(--ink); padding: 0 14px; font: inherit; margin-top: 8px; user-select: text; -webkit-user-select: text; }
+.err { color: #ff8a7a; font-size: 13px; min-height: 18px; margin-top: 8px; }
+.linkish { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; padding: 10px 0; }
+.big { font-family: "Bebas Neue"; font-size: 72px; line-height: .9; }
+.tutorial { position: absolute; inset: 0; background: rgba(18,17,16,.72); display: none; z-index: 8; }
+.tutorial.on { display: block; }
+.tip { position: absolute; font-weight: 600; font-size: 15px; line-height: 1.3; max-width: 170px; }
+.tip b { display: block; font-family: "Bebas Neue"; font-size: 26px; font-weight: 400; color: var(--gold); }
 </style>
 </head>
 <body>
-<section class="screen on" id="home">
-  <div class="wrap">
-    <div class="logo">STREET<br><span>BALL</span></div>
-    <div class="tagline">Made for Sessions Pro players. Your real session-mates are in the game.</div>
 
-    <div class="card" id="acct"></div>
-
-    <div class="card" id="progCard">
-      <div class="row"><div class="lvl" id="lvlBadge">1</div><div class="grow"><b id="lvlTitle">Level 1</b><div class="xpbar"><i id="xpFill"></i></div></div>
-        <button class="btn ghost" id="openShop" style="height:44px;font-size:15px">Shop · <span id="wallet">₦0</span></button></div>
-      <div class="small" style="margin:10px 0 4px">Missions</div>
-      <div id="missions"></div>
-    </div>
-    <button class="mode run" id="goRun">
-      <span class="meta" id="runMeta">Best 0 m</span>
-      <h2>Dribble Run</h2>
-      <p>Dodge okadas, kekes and market stalls. Flick over gutters and nutmeg your session-mates. Build combos, grab power-ups, and beat the keeper when a goal chance comes.</p>
-    </button>
-    <button class="mode match" id="goMatch">
-      <span class="meta" id="matchMeta">2 min</span>
-      <h2>3-a-side</h2>
-      <p>Short matches with your session-mates as teammates and opponents, rated from their real goals.</p>
-    </button>
-
-    <div class="card" id="kitCard">
-      <div class="row"><b class="grow">Your kit</b><span class="small" id="kitHint"></span></div>
-      <div class="kits" id="kits"></div>
-    </div>
-    <div class="card" id="boardCard" style="display:none">
-      <div class="row"><b class="grow" id="boardTitle">This week</b>
-        <button class="chip on" id="bWeek">Week</button><button class="chip" id="bAll">All time</button></div>
-      <div class="board" id="homeBoard"></div>
-    </div>
-    <p class="small" style="text-align:center">Street Ball is a Sessions Pro side game. No money, just bragging rights.</p>
+<section class="screen on" id="home"><div class="scroll"><div class="wrap">
+  <div class="row">
+    <div class="brand grow"><i><b></b></i><div><h1 style="font-size:30px">Sessions Games</h1><div class="small" style="margin-top:-2px">Play with your session</div></div></div>
   </div>
+  <div class="card" id="acct"></div>
+  <div id="cardRow" class="row" style="margin-top:14px;display:none"></div>
+  <div class="games">
+    <button class="game football" id="goFootball">
+      <svg class="art" viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="#eeeae2"/><path d="M50 30l14 10-5 17H41l-5-17z" fill="#121110"/><path d="M50 12v18M64 40l17-6M59 57l11 14M41 57L30 71M36 40l-17-6" stroke="#121110" stroke-width="3"/></svg>
+      <div><span class="tag">5v5 · 90s</span><h2>Football</h2><div class="small" style="color:#eeeae2cc">Winner stays. Your session-mates as player cards.</div></div>
+    </button>
+    <button class="game basket soon" disabled><svg class="art" viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="#e07b39"/><path d="M12 50h76M50 12v76M24 22c14 14 14 42 0 56M76 22c-14 14-14 42 0 56" stroke="#3b1f0c" stroke-width="3" fill="none"/></svg>
+      <div><span class="tag">Coming soon</span><h2>Basketball 3x3</h2></div></button>
+    <button class="game padel soon" disabled><svg class="art" viewBox="0 0 100 100"><ellipse cx="45" cy="42" rx="26" ry="30" fill="#eeeae2"/><rect x="40" y="70" width="10" height="26" rx="4" fill="#eeeae2"/><circle cx="78" cy="72" r="9" fill="#d8f04a"/></svg>
+      <div><span class="tag">Coming soon</span><h2>Padel</h2></div></button>
+    <button class="game badminton soon" disabled><svg class="art" viewBox="0 0 100 100"><path d="M50 20l18 44H32z" fill="#eeeae2"/><circle cx="50" cy="70" r="10" fill="#eeeae2"/></svg>
+      <div><span class="tag">Coming soon</span><h2>Badminton</h2></div></button>
+  </div>
+  <div class="card" id="boardCard" style="display:none">
+    <div class="row"><div class="grow"><div class="eyebrow">This week</div><h3 style="font-size:26px;margin-top:4px" id="boardTitle">Leaderboard</h3></div></div>
+    <div id="homeBoard" style="margin-top:8px"></div>
+  </div>
+  <p class="small" style="text-align:center;margin-top:22px">Part of <a href="https://sessionspro.app" style="color:var(--ink)">Sessions Pro</a> · JIKAM NIG LTD</p>
+</div></div></section>
+
+<section class="screen" id="lineup"><div class="scroll"><div class="wrap">
+  <button class="linkish" id="lineBack">← Games</button>
+  <div class="eyebrow" style="margin-top:6px">Session night</div>
+  <h1 style="font-size:46px;margin-top:4px" id="lineTitle">Tonight's teams</h1>
+  <p class="small" id="lineSub">90-second matches. Winner stays on. You play 5 matches.</p>
+  <div id="teams"></div>
+  <div style="height:90px"></div>
+</div></div>
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 18px max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)"><div style="max-width:424px;margin:0 auto"><button class="btn primary" id="kickoff">Kick off</button></div></div>
 </section>
 
-<section class="screen" id="play">
-  <canvas id="cv"></canvas>
-  <div class="hud"><div class="score" id="hudScore">0</div></div>
-  <div class="rhud">
-    <div class="combo" id="combo"><b id="comboX">x1</b><span class="pips" id="comboPips"></span></div>
-    <div class="coins"><i class="cn">₦</i><b id="coinN">0</b></div>
-    <div class="pw" id="pwBar"></div>
-  </div>
-  <button class="pause" id="pauseBtn" aria-label="Pause">II</button>
-  <div class="toast" id="toast"></div>
-  <div class="hint" id="hint">Tap left or right to switch lanes<small>Tap the middle to flick the ball over gutters and tackles</small></div>
-  <div class="pads"><div class="pad" id="pL">◀</div><div class="pad" id="pF">FLICK</div><div class="pad" id="pR">▶</div></div>
+<section class="screen" id="between"><div class="scroll"><div class="wrap">
+  <div class="eyebrow" id="btEyebrow">Full time</div>
+  <div class="big" id="btScore" style="margin-top:8px">2 – 1</div>
+  <h2 style="font-size:30px;margin-top:6px" id="btLine">You stay on</h2>
+  <p class="small" id="btSub"></p>
+  <div class="card"><div class="eyebrow">On next</div><div id="btNext" style="margin-top:8px"></div><div class="eyebrow" style="margin-top:14px">Waiting</div><div class="queue" id="btQueue"></div></div>
+  <div class="card"><div class="eyebrow">Tonight so far</div><div id="btResults" style="margin-top:6px"></div></div>
+  <div style="height:90px"></div>
+</div></div>
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 18px max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)"><div style="max-width:424px;margin:0 auto"><button class="btn primary" id="btGo">Next match</button></div></div>
 </section>
+
+<section class="screen" id="nightover"><div class="scroll"><div class="wrap">
+  <div class="eyebrow">Night over</div>
+  <div class="big" id="noPts" style="margin-top:8px">9 pts</div>
+  <h2 style="font-size:30px;margin-top:6px" id="noLine"></h2>
+  <div class="card row" style="text-align:center">
+    <div class="grow"><div class="d" style="font-size:34px" id="noW">0</div><div class="small">Won</div></div>
+    <div class="grow"><div class="d" style="font-size:34px" id="noG">0</div><div class="small">Your goals</div></div>
+    <div class="grow"><div class="d" style="font-size:34px" id="noS">0</div><div class="small">Best run</div></div>
+  </div>
+  <div class="card" id="noBoardCard" style="display:none"><div class="eyebrow">Session leaderboard · this week</div><div id="noBoard" style="margin-top:6px"></div></div>
+  <button class="btn primary" id="again" style="margin-top:18px">Play another night</button>
+  <button class="btn ghost" id="toHome" style="margin-top:10px">Games</button>
+</div></div></section>
 
 <section class="screen" id="match">
-  <canvas id="cv2"></canvas>
-  <div class="mhud">
-    <div class="team"><span class="dot" id="kitDot"></span><b>YOU</b></div>
-    <div class="sc"><b id="sc0">0</b><span>–</span><b id="sc1">0</b><div class="clock" id="clock">2:00</div></div>
-    <div class="team r"><b id="oppName">THEM</b><span class="dot" style="background:#e8553d"></span></div>
-  </div>
-  <button class="pause" id="pauseBtn2" aria-label="Pause">II</button>
-  <div class="toast" id="toast2"></div>
+  <div id="stage"></div>
+  <div class="hud"><div class="tm"><i id="hHomeC"></i><span id="hHome">I1</span></div><div class="sc" id="hScore">0 – 0</div><div class="tm"><span id="hAway">I2</span><i id="hAwayC"></i></div><div class="clock" id="hClock">1:30</div></div>
+  <div class="stam"><b id="stamFill"></b></div>
+  <button class="pause" id="pauseBtn" aria-label="Pause">II</button>
+  <div class="toast" id="toast"></div>
+  <div class="joyzone" id="joy"></div>
   <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
-  <div class="mbtns">
-    <button class="mb shoot" id="bShoot">SHOOT</button>
-    <button class="mb prim" id="bPrim">PASS</button>
+  <div class="pads">
+    <div class="pad" id="bSprint">SPRINT</div>
+    <div class="pad" id="bPrim">PASS</div>
+    <div class="pad" id="bShoot"><span class="ringc" id="ring"></span>SHOOT</div>
   </div>
-  <div class="hint" id="hint2">Drag on the left to move · push fully to sprint<small>Hold SHOOT to power up, aim with the stick. No ball? TACKLE or SWITCH player.</small></div>
+  <div class="tutorial" id="tutorial">
+    <div class="tip" style="left:24px;bottom:220px"><b>Move</b>Put your thumb anywhere on the left half and drag.</div>
+    <div class="tip" style="right:24px;bottom:236px;text-align:right"><b>Pass · Shoot</b>Hold SHOOT longer for more power. Without the ball, PASS becomes TACKLE.</div>
+    <div class="tip" style="left:50%;transform:translateX(-50%);top:30%;text-align:center;max-width:260px"><b>Your player has the ring</b>When you defend, you switch to whoever is nearest the ball.<br><br><span class="small">Tap to start</span></div>
+  </div>
 </section>
 
-<div class="sheet" id="ft"><div class="panel">
-  <div class="cause" id="ftRes" style="color:var(--ink)"></div>
-  <div class="big" id="ftScore">0–0</div>
-  <div class="kicker" id="ftSub">Full time</div>
-  <div class="row" style="margin:12px 0 4px">
-    <div class="stat"><b id="ftG">0</b><span class="small">Your goals</span></div>
-    <div class="stat"><b id="ftA">0</b><span class="small">Assists</span></div>
-    <div class="stat"><b id="ftPts">–</b><span class="small" id="ftPtsL">League pts</span></div>
-  </div>
-  <div class="board" id="ftBoard"></div>
-  <div style="display:grid;gap:10px;margin-top:12px">
-    <button class="btn primary block" id="rematch">PLAY AGAIN</button>
-    <a class="btn ghost block" id="share2" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)">Share on WhatsApp</a>
-    <button class="linkish" id="toHome2">Home</button>
-  </div>
-</div></div>
-
-<div class="sheet" id="lineup"><div class="panel">
-  <div class="kicker" id="luLevel">3-a-side · 2 minutes</div>
-  <div class="row" style="align-items:flex-start;margin:10px 0">
-    <div class="grow"><b style="color:var(--green-d)">Your team</b><div id="luHome"></div></div>
-    <div class="grow" style="text-align:right"><b style="color:var(--red)">Opponents</b><div id="luAway"></div></div>
-  </div>
-  <p class="small" style="text-align:center">Your real session-mates, rated from their real goals and assists. Win to climb a level; lose and you drop one.</p>
-  <button class="btn primary block" id="kickoff">KICK OFF</button>
-</div></div>
-
-<div class="sheet" id="over"><div class="panel">
-  <div class="cause" id="cause"></div>
-  <div class="big" id="overScore">0</div>
-  <div class="kicker" id="overSub">metres</div>
-  <div class="row" style="margin:12px 0 4px">
-    <div class="stat"><b id="stBest">0</b><span class="small">Your best</span></div>
-    <div class="stat"><b id="stBeat">0</b><span class="small">Nutmegs</span></div>
-    <div class="stat"><b id="stRank">–</b><span class="small" id="stRankL">Session rank</span></div>
-  </div>
-  <div class="row" style="margin:6px 0 2px">
-    <div class="stat"><b id="stGoals">0</b><span class="small">Goals</span></div>
-    <div class="stat"><b id="stCombo">x1</b><span class="small">Best combo</span></div>
-    <div class="stat"><b id="stCoins">₦0</b><span class="small">Coins</span></div>
-  </div>
-  <div id="overMissions"></div>
-  <div class="board" id="overBoard"></div>
-  <div style="display:grid;gap:10px;margin-top:12px">
-    <button class="btn primary block" id="again">AGAIN</button>
-    <a class="btn ghost block" id="share" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)">Challenge on WhatsApp</a>
-    <button class="linkish" id="toHome">Home</button>
-  </div>
-</div></div>
-
-<div class="sheet" id="shop"><div class="panel">
-  <div class="kicker">Kit bag</div>
-  <p class="small" style="text-align:center;margin:2px 0 10px">Spend coins from your runs. Upgrades last for every run.</p>
-  <div class="row" style="justify-content:center;margin-bottom:8px"><span class="pill2">Wallet <b id="wallet2">₦0</b></span></div>
-  <div id="shopList"></div>
-  <button class="btn dark block" id="closeShop" style="margin-top:12px">Done</button>
-</div></div>
-
 <div class="sheet" id="paused"><div class="panel">
-  <div class="big" style="font-size:44px">Paused</div>
-  <div style="display:grid;gap:10px;margin-top:14px">
-    <button class="btn primary block" id="resume">Continue</button>
-    <button class="btn ghost block" id="quit">End run</button>
-  </div>
+  <h2 style="font-size:34px">Paused</h2>
+  <button class="btn primary" id="resume" style="margin-top:14px">Resume</button>
+  <button class="btn ghost" id="quit" style="margin-top:10px">End the night</button>
 </div></div>
 
 <div class="sheet" id="signin"><div class="panel">
-  <div class="kicker">Sign in with your Sessions Pro account</div>
-  <p class="small" style="text-align:center;margin:4px 0 12px">Same account as Sessions Pro. Your sessions and session-mates load automatically.</p>
-  <button class="btn dark block" id="google" style="margin-bottom:12px">Continue with Google</button>
-  <div id="pwBox">
-    <input class="f" id="em" type="email" placeholder="Email" autocomplete="email">
-    <input class="f" id="pw" type="password" placeholder="Password" autocomplete="current-password">
-    <button class="btn primary block" id="pwGo">Sign in</button>
-    <button class="linkish" id="codeMode">No password? Email me a code</button>
-  </div>
-  <div id="codeBox" style="display:none">
-    <input class="f" id="em2" type="email" placeholder="Email" autocomplete="email">
-    <button class="btn primary block" id="sendCode">Send code</button>
-    <input class="f" id="code" inputmode="numeric" placeholder="6-digit code" style="margin-top:8px;display:none">
-    <button class="btn primary block" id="verify" style="display:none">Verify</button>
-  </div>
+  <div class="row"><h2 class="grow" style="font-size:32px">Sign in</h2><button class="linkish" id="closeSignin">Close</button></div>
+  <p class="small">Use your Sessions Pro account. Your session-mates come into the game as player cards.</p>
+  <button class="btn primary" id="google" style="margin-top:10px">Continue with Google</button>
+  <div id="pwBox"><input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="btn ghost" id="pwGo" style="margin-top:10px">Sign in</button>
+    <button class="linkish" id="codeMode">Email me a code instead</button></div>
+  <div id="codeBox" style="display:none"><input id="em2" type="email" placeholder="Email"><button class="btn ghost" id="sendCode" style="margin-top:10px">Send code</button>
+    <input id="code" inputmode="numeric" placeholder="6-digit code" style="display:none"><button class="btn primary" id="verify" style="display:none;margin-top:10px">Verify</button></div>
   <div class="err" id="err"></div>
-  <button class="linkish" id="closeSignin">Not now</button>
 </div></div>
+
 <script>__APP__</script>
 </body>
 </html>
