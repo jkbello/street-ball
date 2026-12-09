@@ -1,15 +1,18 @@
-// Phaser view of a 5v5 match: pitch, animated players, ball, camera and effects.
-// The engine is the only source of truth; this file only draws it.
+// Phaser view of a 5v5 match, played sideways: the pitch runs left to right and
+// you always attack to the right. The engine works top-down (your team attacks
+// toward y = 0), so every position is turned a quarter before it is drawn:
+//   screen x = (pitch length - y), screen y = x.
 import Phaser from "phaser";
 import { P, step, ctrlP } from "./engine5.js";
 
 const PX = 30; // pixels per metre
 const M = 3; // run-off around the pitch, metres
 const hex = (c) => Phaser.Display.Color.HexStringToColor(c).color;
+const SX = (y) => (P.L - y) * PX;
+const SY = (x) => x * PX;
 
 export function startMatch(parent, s, opts) {
   const { homeColor, awayColor, onEvent, onTick } = opts;
-  let api = null;
 
   class MatchScene extends Phaser.Scene {
     constructor() { super("match"); }
@@ -20,7 +23,7 @@ export function startMatch(parent, s, opts) {
       this.sprites = s.players.map((p) => this.makePlayer(p));
       this.ballShadow = this.add.image(0, 0, "shadow").setScale(0.45).setAlpha(0.35).setDepth(5);
       this.ball = this.add.image(0, 0, "ball").setDepth(30);
-      this.ring = this.add.image(0, 0, "ring").setDepth(4).setTint(0xffffff);
+      this.ring = this.add.image(0, 0, "ring").setDepth(4);
       this.arrow = this.add.image(0, 0, "arrow").setDepth(29).setAlpha(0.9);
       this.label = this.add.text(0, 0, "", { fontFamily: "Lilita One, sans-serif", fontSize: "22px", color: "#ffffff", stroke: "#110b2b", strokeThickness: 6 }).setOrigin(0.5, 1).setDepth(40);
       this.confetti = this.add.particles(0, 0, "dot", {
@@ -28,24 +31,23 @@ export function startMatch(parent, s, opts) {
         scale: { start: 1, end: 0.4 }, quantity: 0, emitting: false, rotate: { min: 0, max: 360 },
       }).setDepth(50);
       const cam = this.cameras.main;
-      cam.setBounds(-M * PX, -M * PX - 40, (P.W + 2 * M) * PX, (P.L + 2 * M) * PX + 80);
+      cam.setBounds(-M * PX, -M * PX - 60, (P.L + 2 * M) * PX, (P.W + 2 * M) * PX + 120);
       cam.setBackgroundColor("#110b2b");
       this.fit();
       this.scale.on("resize", () => this.fit());
-      cam.centerOn((P.W / 2) * PX, (P.L / 2) * PX);
-      this.camX = (P.W / 2) * PX; this.camY = (P.L / 2) * PX;
+      this.camX = SX(P.L / 2); this.camY = SY(P.W / 2);
+      cam.centerOn(this.camX, this.camY);
       this.acc = 0;
     }
 
     fit() {
-      const cam = this.cameras.main, w = this.scale.width;
-      // About 17 metres across on a phone, more on wider screens.
-      cam.setZoom(Math.max(w / (17 * PX), this.scale.height / ((P.L + 2 * M) * PX)));
+      // Show about 20 metres top to bottom and at most 32 metres across.
+      const cam = this.cameras.main, w = this.scale.width, h = this.scale.height;
+      cam.setZoom(Math.max(h / (20 * PX), w / (32 * PX)));
     }
 
     makeTextures() {
       const g = this.make.graphics({ x: 0, y: 0 }, false);
-      // Player frames: two legs swinging under a round shirt, seen from above.
       for (let f = 0; f < 4; f++) {
         g.clear();
         const swing = [0, 7, 0, -7][f];
@@ -74,36 +76,34 @@ export function startMatch(parent, s, opts) {
 
     drawPitch() {
       const g = this.add.graphics().setDepth(0);
-      const W = P.W * PX, L = P.L * PX;
-      g.fillStyle(0x1a1240, 1); g.fillRect(-M * PX, -M * PX, W + 2 * M * PX, L + 2 * M * PX);
-      const bands = 12, bh = L / bands;
-      for (let i = 0; i < bands; i++) { g.fillStyle(i % 2 ? 0x2f9a4f : 0x37a95a, 1); g.fillRect(0, i * bh, W, bh); }
+      const Lp = P.L * PX, Wp = P.W * PX; // on screen: length across, width down
+      g.fillStyle(0x1a1240, 1); g.fillRect(-M * PX, -M * PX, Lp + 2 * M * PX, Wp + 2 * M * PX);
+      const bands = 12, bw = Lp / bands;
+      for (let i = 0; i < bands; i++) { g.fillStyle(i % 2 ? 0x2f9a4f : 0x37a95a, 1); g.fillRect(i * bw, 0, bw, Wp); }
       g.lineStyle(4, 0xf4f1ea, 0.92);
-      g.strokeRect(0, 0, W, L);
-      g.lineBetween(0, L / 2, W, L / 2);
-      g.strokeCircle(W / 2, L / 2, 5 * PX);
-      g.fillStyle(0xf4f1ea, 1); g.fillCircle(W / 2, L / 2, 5);
-      const bw = (P.GOAL_W + 2 * 4) * PX, bd = P.BOX * PX;
-      g.strokeRect(W / 2 - bw / 2, 0, bw, bd);
-      g.strokeRect(W / 2 - bw / 2, L - bd, bw, bd);
-      g.beginPath(); g.arc(W / 2, bd, 3 * PX, 0, Math.PI, false); g.strokePath();
-      g.beginPath(); g.arc(W / 2, L - bd, 3 * PX, Math.PI, 0, false); g.strokePath();
-      // Goals with nets
+      g.strokeRect(0, 0, Lp, Wp);
+      g.lineBetween(Lp / 2, 0, Lp / 2, Wp);
+      g.strokeCircle(Lp / 2, Wp / 2, 5 * PX);
+      g.fillStyle(0xf4f1ea, 1); g.fillCircle(Lp / 2, Wp / 2, 5);
+      const boxW = (P.GOAL_W + 2 * 4) * PX, boxD = P.BOX * PX;
+      g.strokeRect(0, Wp / 2 - boxW / 2, boxD, boxW);
+      g.strokeRect(Lp - boxD, Wp / 2 - boxW / 2, boxD, boxW);
+      g.beginPath(); g.arc(boxD, Wp / 2, 3 * PX, -Math.PI / 2, Math.PI / 2, false); g.strokePath();
+      g.beginPath(); g.arc(Lp - boxD, Wp / 2, 3 * PX, Math.PI / 2, -Math.PI / 2, false); g.strokePath();
       const gw = P.GOAL_W * PX, depth = 1.4 * PX;
-      for (const [y, dir] of [[0, -1], [L, 1]]) {
-        const top = dir < 0 ? y - depth : y;
-        g.fillStyle(0xffffff, 0.12); g.fillRect(W / 2 - gw / 2, top, gw, depth);
+      for (const [x, dir] of [[0, -1], [Lp, 1]]) {
+        const left = dir < 0 ? x - depth : x;
+        g.fillStyle(0xffffff, 0.12); g.fillRect(left, Wp / 2 - gw / 2, depth, gw);
         g.lineStyle(1, 0xffffff, 0.35);
-        for (let x = 0; x <= gw; x += 10) g.lineBetween(W / 2 - gw / 2 + x, top, W / 2 - gw / 2 + x, top + depth);
-        for (let k = 0; k <= depth; k += 10) g.lineBetween(W / 2 - gw / 2, top + k, W / 2 + gw / 2, top + k);
+        for (let k = 0; k <= gw; k += 10) g.lineBetween(left, Wp / 2 - gw / 2 + k, left + depth, Wp / 2 - gw / 2 + k);
+        for (let k = 0; k <= depth; k += 10) g.lineBetween(left + k, Wp / 2 - gw / 2, left + k, Wp / 2 + gw / 2);
         g.lineStyle(6, 0xffffff, 1);
-        g.strokeRect(W / 2 - gw / 2, top, gw, depth);
+        g.strokeRect(left, Wp / 2 - gw / 2, depth, gw);
       }
-      // Cage walls, like the five-a-side pitches sessions play on
       g.lineStyle(4, 0x36e3ff, 0.45);
-      g.strokeRoundedRect(-M * PX + 10, -M * PX + 10, W + 2 * M * PX - 20, L + 2 * M * PX - 20, 28);
+      g.strokeRoundedRect(-M * PX + 10, -M * PX + 10, Lp + 2 * M * PX - 20, Wp + 2 * M * PX - 20, 28);
       g.lineStyle(2, 0xffffff, 0.06);
-      for (let x = -M * PX + 30; x < W + M * PX - 20; x += 22) { g.lineBetween(x, -M * PX + 12, x, -M * PX + 40); g.lineBetween(x, L + M * PX - 40, x, L + M * PX - 12); }
+      for (let y = -M * PX + 30; y < Wp + M * PX - 20; y += 22) { g.lineBetween(-M * PX + 12, y, -M * PX + 40, y); g.lineBetween(Lp + M * PX - 40, y, Lp + M * PX - 12, y); }
     }
 
     makePlayer(p) {
@@ -145,35 +145,34 @@ export function startMatch(parent, s, opts) {
     draw(dt) {
       const b = s.ball;
       for (const sp of this.sprites) {
-        const p = sp.p, x = p.x * PX, y = p.y * PX, v = Math.hypot(p.vx, p.vy);
+        const p = sp.p, x = SX(p.y), y = SY(p.x), v = Math.hypot(p.vx, p.vy);
         sp.phase += dt * v * 2.2;
-        const frame = v > 0.6 ? Math.floor(sp.phase) % 4 : 0;
-        sp.body.setTexture(`pl${frame}`);
-        const ang = Math.atan2(p.fy, p.fx) + Math.PI / 2;
-        sp.body.setPosition(x, y).setRotation(ang);
-        sp.head.setPosition(x + p.fx * 2, y + p.fy * 2);
+        sp.body.setTexture(`pl${v > 0.6 ? Math.floor(sp.phase) % 4 : 0}`);
+        const dx = -p.fy, dy = p.fx; // facing, turned onto the screen
+        sp.body.setPosition(x, y).setRotation(Math.atan2(dy, dx) + Math.PI / 2);
+        sp.head.setPosition(x + dx * 2, y + dy * 2);
         sp.shadow.setPosition(x + 4, y + 6);
         sp.body.setAlpha(p.stun > 0 ? 0.6 : 1);
         sp.body.setScale(p.sprinting ? 1.06 : 1);
       }
       const z = b.z || 0;
-      this.ball.setPosition(b.x * PX, b.y * PX - z * PX * 0.9).setScale(1 + z * 0.12);
+      this.ball.setPosition(SX(b.y), SY(b.x) - z * PX * 0.9).setScale(1 + z * 0.12);
       this.ball.rotation += Math.hypot(b.vx, b.vy) * dt * 0.6;
-      this.ballShadow.setPosition(b.x * PX + 3, b.y * PX + 5).setScale(0.45 + z * 0.05).setAlpha(Math.max(0.12, 0.35 - z * 0.05));
+      this.ballShadow.setPosition(SX(b.y) + 3, SY(b.x) + 5).setScale(0.45 + z * 0.05).setAlpha(Math.max(0.12, 0.35 - z * 0.05));
 
       const me = ctrlP(s);
       if (me) {
-        this.ring.setVisible(true).setPosition(me.x * PX, me.y * PX).setScale(0.75 + Math.sin(s.t * 8) * 0.04);
+        const x = SX(me.y), y = SY(me.x), dx = -me.fy, dy = me.fx;
+        this.ring.setVisible(true).setPosition(x, y).setScale(0.75 + Math.sin(s.t * 8) * 0.04);
         this.ring.setTint(b.owner === me ? 0xc8ff2e : 0x36e3ff);
-        this.label.setVisible(true).setText(me.name.split(" ")[0]).setPosition(me.x * PX, me.y * PX - 30);
-        this.arrow.setVisible(true).setPosition(me.x * PX + me.fx * 36, me.y * PX + me.fy * 36).setRotation(Math.atan2(me.fy, me.fx) + Math.PI / 2);
+        this.label.setVisible(true).setText(me.name.split(" ")[0]).setPosition(x, y - 30);
+        this.arrow.setVisible(true).setPosition(x + dx * 36, y + dy * 36).setRotation(Math.atan2(dy, dx) + Math.PI / 2);
       } else { this.ring.setVisible(false); this.label.setVisible(false); this.arrow.setVisible(false); }
 
-      // Camera follows the ball, kept a little above it so the controls don't cover play.
+      // Follow the ball, looking ahead in the direction of play.
       const cam = this.cameras.main;
-      // Look ahead a little in the direction of play, and keep the ball above the thumbs.
-      const look = b.owner ? (b.owner.team === 0 ? -1 : 1) * 3 * PX : 0;
-      const tx = b.x * PX + b.vx * PX * 0.15, ty = b.y * PX + look + 110 / cam.zoom;
+      const look = b.owner ? (b.owner.team === 0 ? 1 : -1) * 4 * PX : 0;
+      const tx = SX(b.y) - b.vy * PX * 0.15 + look, ty = SY(b.x) + 30 / cam.zoom;
       const k = Math.min(1, dt * 3.5);
       this.camX += (tx - this.camX) * k; this.camY += (ty - this.camY) * k;
       cam.centerOn(this.camX, this.camY);
@@ -181,7 +180,7 @@ export function startMatch(parent, s, opts) {
   }
 
   const game = new Phaser.Game({
-    type: Phaser.AUTO, parent, transparent: false, backgroundColor: "#110b2b",
+    type: Phaser.AUTO, parent, backgroundColor: "#110b2b",
     scale: { mode: Phaser.Scale.RESIZE, width: parent.clientWidth, height: parent.clientHeight },
     render: { antialias: true, pixelArt: false, powerPreference: "high-performance" },
     fps: { target: 60, smoothStep: true },
@@ -189,10 +188,12 @@ export function startMatch(parent, s, opts) {
     banner: false,
     scene: [MatchScene],
   });
-  api = {
+  return {
     pause() { game.scene.pause("match"); },
     resume() { game.scene.resume("match"); },
     destroy() { game.destroy(true); },
   };
-  return api;
 }
+
+/** Joystick and keys are read on the screen; the engine wants them on its own axes. */
+export const toEngine = (sx, sy) => ({ jx: sy, jy: -sx });

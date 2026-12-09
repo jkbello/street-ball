@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { P, ctrlP, create } from "./engine5.js";
 import { buildTeams, startNight, record, simulate, yourTeamOn, NIGHT_MATCHES } from "./night.js";
-import { startMatch } from "./scene.js";
+import { startMatch, toEngine } from "./scene.js";
 
 const SUPABASE_URL = "https://jstpnamvgeeacxncyuic.supabase.co";
 const SUPABASE_KEY = "sb_publishable_JRMG_gg0CsudrGN5WIJjiQ_gMHjm8Ba";
@@ -250,7 +250,7 @@ function renderLineup() {
   $("lineSub").textContent = `90-second matches. Winner stays on; on a draw, the team on longest goes off. You play ${NIGHT_MATCHES} matches.`;
   $("teams").innerHTML = ts.map((t, i) => teamHtml(t, i === 0)).join("");
 }
-$("kickoff").onclick = () => { state.night = startNight(state.teams); nextStep(); };
+$("kickoff").onclick = () => { goLandscape(); state.night = startNight(state.teams); nextStep(); };
 
 function nextStep() {
   const n = state.night;
@@ -284,7 +284,29 @@ function renderBetween(res, yours, extra = {}) {
   $("btGo").textContent = n.over ? "See your night" : yourTeamOn(n) ? "Play next match" : "Watch the next result";
   show("between");
 }
-$("btGo").onclick = () => nextStep();
+$("btGo").onclick = () => { if (!state.night.over && yourTeamOn(state.night)) goLandscape(); nextStep(); };
+
+// ── landscape ──
+const portrait = () => window.innerHeight > window.innerWidth;
+async function goLandscape() {
+  try {
+    const el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" });
+    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape");
+  } catch (_) { /* iPhones can't lock: the rotate screen asks instead */ }
+}
+function leaveLandscape() {
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (_) {}
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (_) {}
+}
+let rotPaused = false;
+function checkRotation() {
+  if (!view) return;
+  if (portrait()) { if (!rotPaused) { rotPaused = true; view.pause(); } }
+  else if (rotPaused) { rotPaused = false; if (!$("paused").classList.contains("on") && !$("tutorial").classList.contains("on")) view.resume(); }
+}
+window.addEventListener("resize", checkRotation);
+window.addEventListener("orientationchange", () => setTimeout(checkRotation, 200));
 
 // ── a match ──
 let view = null, mt = null, hudCache = {}, toastT = null;
@@ -301,12 +323,13 @@ function playMatch() {
   audio();
   view = startMatch($("stage"), mt, { homeColor: home.color, awayColor: away.color, onEvent, onTick });
   sfx.whistle(false);
+  rotPaused = false; setTimeout(checkRotation, 80);
   if (!store.get("tutorialDone", false)) {
     $("tutorial").classList.add("on");
     setTimeout(() => view && view.pause(), 60);
   }
 }
-$("tutorial").onclick = () => { $("tutorial").classList.remove("on"); store.set("tutorialDone", true); view && view.resume(); };
+$("tutorial").onclick = () => { $("tutorial").classList.remove("on"); store.set("tutorialDone", true); if (view && !portrait()) view.resume(); };
 
 function toast(text, sub, ms = 1300, bad = false) {
   $("toast").classList.toggle("bad", bad);
@@ -393,10 +416,10 @@ function endNight() {
   show("nightover");
 }
 $("again").onclick = () => $("goFootball").onclick();
-$("toHome").onclick = () => { show("home"); renderHome(); if (state.user) loadBoard($("homeBoard")); };
+$("toHome").onclick = () => { leaveLandscape(); show("home"); renderHome(); if (state.user) loadBoard($("homeBoard")); };
 
 $("pauseBtn").onclick = () => { if (view) { view.pause(); openSheet("paused"); } };
-$("resume").onclick = () => { closeSheet("paused"); view && view.resume(); };
+$("resume").onclick = () => { closeSheet("paused"); if (view && !portrait()) view.resume(); };
 $("quit").onclick = () => { closeSheet("paused"); view && view.destroy(); view = null; mt = null; state.night.over = true; endNight(); };
 document.addEventListener("visibilitychange", () => { if (document.hidden && view) { view.pause(); openSheet("paused"); } });
 
@@ -424,7 +447,7 @@ window.addEventListener("pointermove", (e) => {
   const m = Math.min(1, Math.hypot(dx, dy) / R);
   const dead = m < 0.12 ? 0 : (m - 0.12) / 0.88;
   const a = Math.atan2(dy, dx);
-  mt.input.jx = Math.cos(a) * dead; mt.input.jy = Math.sin(a) * dead;
+  Object.assign(mt.input, toEngine(Math.cos(a) * dead, Math.sin(a) * dead));
 });
 const endJoy = (e) => {
   if (e.pointerId !== joy.id) return;
@@ -451,7 +474,7 @@ function keyStick() {
   const x = (keys.has("ArrowRight") || keys.has("d") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("a") ? 1 : 0);
   const y = (keys.has("ArrowDown") || keys.has("s") ? 1 : 0) - (keys.has("ArrowUp") || keys.has("w") ? 1 : 0);
   const m = Math.hypot(x, y) || 1;
-  if (joy.id == null) { mt.input.jx = x / m; mt.input.jy = y / m; }
+  if (joy.id == null) Object.assign(mt.input, toEngine(x / m, y / m));
 }
 window.addEventListener("keydown", (e) => {
   if (!mt || e.repeat) return;
