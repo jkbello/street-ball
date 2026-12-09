@@ -142,8 +142,40 @@ input:focus { outline: none; border-color: var(--cyan); }
 .skill { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border-radius: 16px; background: var(--s2); font-weight: 900; text-align: left; }
 .skill b { font-family: "Lilita One"; font-weight: 400; font-size: 22px; }
 .skill[disabled] { opacity: .4; }
-.rotate { position: absolute; inset: 0; z-index: 30; background: var(--bg); display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
-@media (orientation: portrait) { #match .rotate { display: flex; } }
+/* Match screen turned a quarter when the phone is upright: no auto-rotate needed. */
+#match.turned { position: fixed; top: 0; left: 0; inset: auto; transform-origin: top left; transform: rotate(90deg) translateY(-100%); }
+.turn { position: absolute; inset: 0; z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 28px; background: radial-gradient(80% 50% at 50% 30%, #3a1d8f 0%, transparent 70%), var(--bg); }
+.turn.on { display: flex; }
+.turn svg { animation: tilt 1.6s ease-in-out infinite; }
+@keyframes tilt { 0%, 20% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+/* Short, wide screens (a phone on its side): use the width. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .wrap { max-width: 920px; padding-left: max(18px, env(safe-area-inset-left)); padding-right: max(18px, env(safe-area-inset-right)); }
+  #home .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 16px; align-items: start; }
+  #home .top { grid-column: 1 / -1; }
+  #home .hero { grid-column: 1; margin-top: 12px; }
+  #home .games { grid-column: 2; grid-row: 2 / span 3; margin-top: 12px; }
+  #home .panel { grid-column: 1; }
+  #home .wrap > p { grid-column: 1 / -1; }
+  .game.feature { min-height: 150px; }
+  #teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+  #between .wrap, #nightover .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  #between .wrap > :nth-child(-n+4), #nightover .wrap > :nth-child(-n+3) { grid-column: 1; }
+  #between .panel, #nightover .panel { grid-column: 2; }
+  #nightover .btn { grid-column: 1; }
+  .big { font-size: 64px; }
+  .dock { padding-top: 10px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .dock > div { max-width: 320px; margin: 0 0 0 auto; }
+  .sheet .body { max-height: 96%; }
+}
+/* Match controls scale with the screen's short side so they fit a phone on its side. */
+#match { --u: min(1vh, 1vw); }
+#match.turned { --u: min(1vw, 1vh); }
+#bShoot { width: clamp(76px, calc(var(--u) * 26), 104px); height: clamp(76px, calc(var(--u) * 26), 104px); }
+#bPrim { width: clamp(60px, calc(var(--u) * 20), 80px); height: clamp(60px, calc(var(--u) * 20), 80px); right: clamp(86px, calc(var(--u) * 29), 114px); }
+#bSprint { width: clamp(52px, calc(var(--u) * 17), 70px); height: clamp(52px, calc(var(--u) * 17), 70px); bottom: clamp(88px, calc(var(--u) * 29), 118px); }
+.pads { width: clamp(170px, calc(var(--u) * 54), 210px); height: clamp(160px, calc(var(--u) * 50), 210px); }
+.stick { width: clamp(108px, calc(var(--u) * 34), 136px); height: clamp(108px, calc(var(--u) * 34), 136px); margin: calc(clamp(108px, calc(var(--u) * 34), 136px) / -2) 0 0 calc(clamp(108px, calc(var(--u) * 34), 136px) / -2); }
 .tutorial { position: absolute; inset: 0; background: rgba(8,5,24,.78); display: none; z-index: 8; }
 .tutorial.on { display: block; }
 .tip { position: absolute; z-index: 1; font-weight: 800; font-size: 15px; line-height: 1.3; max-width: 170px; }
@@ -239,7 +271,6 @@ input:focus { outline: none; border-color: var(--cyan); }
     <div class="pad" id="bPrim">PASS</div>
     <div class="pad" id="bShoot"><span class="ringc" id="ring"></span>SHOOT</div>
   </div>
-  <div class="rotate"><svg viewBox="0 0 64 64" width="72" height="72"><rect x="20" y="8" width="24" height="44" rx="5" fill="none" stroke="#c8ff2e" stroke-width="4"/><path d="M50 40a18 18 0 0 1-18 18" fill="none" stroke="#36e3ff" stroke-width="4"/><path d="M28 60l4-4-4-4" fill="none" stroke="#36e3ff" stroke-width="4"/></svg><h2 style="font-size:32px;margin-top:14px">Turn your phone sideways</h2><p class="small">Matches play in landscape.</p></div>
   <div class="tutorial" id="tutorial">
     <div class="tip" style="left:24px;bottom:170px"><b>Move</b>Thumb anywhere on the left half, then drag.</div>
     <div class="tip" style="right:236px;bottom:28px;text-align:right"><b>Pass · Shoot</b>Hold SHOOT for power — not too long. No ball? PASS becomes TACKLE.</div>
@@ -264,6 +295,13 @@ input:focus { outline: none; border-color: var(--cyan); }
   <div class="skills" id="skills"></div>
   <button class="linkish" id="luLater" style="display:block;margin:10px auto 0">Later</button>
 </div></div>
+
+<div class="turn" id="turnPrompt">
+  <svg viewBox="0 0 64 64" width="84" height="84"><rect x="20" y="8" width="24" height="44" rx="5" fill="none" stroke="#c8ff2e" stroke-width="4"/><circle cx="32" cy="45" r="2.5" fill="#c8ff2e"/></svg>
+  <h2 style="font-size:34px;margin-top:18px">Turn your phone sideways</h2>
+  <p class="small" style="max-width:300px;margin:8px auto 0">Matches play sideways. Auto-rotate off? No problem — the game turns itself, just hold your phone on its side.</p>
+  <button class="btn lime" id="turnGo" style="margin-top:22px;max-width:260px">Play</button>
+</div>
 
 <div class="sheet" id="paused"><div class="body">
   <h2 style="font-size:36px">Paused</h2>

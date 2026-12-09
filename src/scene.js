@@ -179,9 +179,14 @@ export function startMatch(parent, s, opts) {
     }
   }
 
+  // Sized by hand from the parent's layout box (not its on-screen box), so the match is
+  // drawn correctly even when the screen is turned a quarter for an upright phone.
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dims = () => [Math.max(1, parent.offsetWidth), Math.max(1, parent.offsetHeight)];
+  const [w0, h0] = dims();
   const game = new Phaser.Game({
     type: Phaser.AUTO, parent, backgroundColor: "#110b2b",
-    scale: { mode: Phaser.Scale.RESIZE, width: parent.clientWidth, height: parent.clientHeight },
+    scale: { mode: Phaser.Scale.NONE, width: w0 * dpr, height: h0 * dpr, zoom: 1 / dpr },
     render: { antialias: true, pixelArt: false, powerPreference: "high-performance" },
     fps: { target: 60, smoothStep: true },
     audio: { noAudio: true },
@@ -191,6 +196,7 @@ export function startMatch(parent, s, opts) {
   return {
     pause() { game.scene.pause("match"); },
     resume() { game.scene.resume("match"); },
+    refresh() { try { const [w, h] = dims(); game.scale.resize(w * dpr, h * dpr); game.scale.setZoom(1 / dpr); } catch (_) {} },
     destroy() { game.destroy(true); },
   };
 }

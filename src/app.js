@@ -13,8 +13,46 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("sg:" + k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
   set(k, v) { try { localStorage.setItem("sg:" + k, JSON.stringify(v)); } catch (_) {} },
 };
-let supa = null;
-try { supa = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: "pkce" } }); } catch (_) { supa = null; }
+let ownClient = null;
+try { ownClient = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: "pkce" } }); } catch (_) { ownClient = null; }
+
+// Opened from Sessions Pro: it passes its current access token in the #fragment so the player
+// is already signed in. We take it out of the address bar at once and keep it for this tab only.
+// The token lasts about an hour; opening Games from Sessions Pro again brings a fresh one.
+function jwtClaims(t) {
+  try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch (_) { return null; }
+}
+function readHandoff() {
+  let t = null;
+  const m = /[#&]sp=([^&]+)/.exec(location.hash);
+  if (m) {
+    t = decodeURIComponent(m[1]);
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {}
+    try { sessionStorage.setItem("sg:sp", t); } catch (_) {}
+  } else {
+    try { t = sessionStorage.getItem("sg:sp"); } catch (_) {}
+  }
+  const c = t && jwtClaims(t);
+  if (!c || !c.sub || !c.exp || c.exp * 1000 < Date.now() + 60000 || c.is_anonymous) {
+    try { sessionStorage.removeItem("sg:sp"); } catch (_) {}
+    return null;
+  }
+  return { token: t, userId: c.sub, exp: c.exp * 1000 };
+}
+let handoff = readHandoff();
+let handoffClient = null;
+if (handoff) {
+  try {
+    handoffClient = createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "sg-handoff" },
+      global: { headers: { Authorization: `Bearer ${handoff.token}` } },
+    });
+  } catch (_) { handoff = null; }
+}
+const handoffLive = () => handoff && handoff.exp > Date.now() + 30000;
+/** The client for data calls: the hand-off from Sessions Pro while it lasts, otherwise the game's own sign-in. */
+const db = () => (handoffLive() ? handoffClient : ownClient);
+const supa = ownClient;
 
 const q = new URLSearchParams(location.search);
 const state = { user: null, sessions: [], sessionId: q.get("s") || store.get("session", null), roster: [], night: null, teams: null };
@@ -53,11 +91,14 @@ const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch
 
 // ── data ──
 async function loadUser() {
-  if (!supa) return renderHome();
-  const { data } = await supa.auth.getSession();
-  state.user = data.session ? data.session.user : null;
+  if (!db()) return renderHome();
+  if (handoffLive()) state.user = { id: handoff.userId, viaApp: true };
+  else {
+    const { data } = await supa.auth.getSession();
+    state.user = data.session ? data.session.user : null;
+  }
   if (!state.user) { state.sessions = []; return renderHome(); }
-  const sess = await supa.rpc("sb_my_sessions");
+  const sess = await db().rpc("sb_my_sessions");
   state.sessions = sess.data || [];
   if (!state.sessions.find((s) => s.id === state.sessionId)) state.sessionId = state.sessions[0] ? state.sessions[0].id : null;
   store.set("session", state.sessionId);
@@ -66,14 +107,14 @@ async function loadUser() {
 }
 async function loadRoster() {
   state.roster = [];
-  if (!supa || !state.user || !state.sessionId) return;
-  const { data } = await supa.rpc("sb_session_cards", { _s: state.sessionId });
+  if (!db() || !state.user || !state.sessionId) return;
+  const { data } = await db().rpc("sb_session_cards", { _s: state.sessionId });
   state.roster = (data || []).map((r) => ({ id: r.user_id, name: first(r.name), is_me: r.is_me, card: r.card || { overall: 60 } }));
   loadBoard($("homeBoard"));
 }
 async function loadBoard(el) {
-  if (!supa || !state.user || !state.sessionId) { el.innerHTML = ""; return; }
-  const { data, error } = await supa.rpc("sb_board", { _s: state.sessionId, _mode: "match", _period: "week" });
+  if (!db() || !state.user || !state.sessionId) { el.innerHTML = ""; return; }
+  const { data, error } = await db().rpc("sb_board", { _s: state.sessionId, _mode: "match", _period: "week" });
   if (error) { el.innerHTML = `<p class="small">Leaderboard unavailable right now.</p>`; return; }
   const rows = data || [];
   el.innerHTML = rows.length
@@ -150,7 +191,11 @@ function renderHome() {
   a.innerHTML = `<div class="row"><div class="eyebrow grow">Sessions Pro linked · playing with</div><button class="linkish" id="signOut" style="padding:0">Unlink</button></div>
     ${state.sessions.length ? `<div class="chips" style="margin-top:8px">${chips}</div>` : `<p class="small">You're not in a session on Sessions Pro yet, so you'll play the street league.</p>`}`;
   a.querySelectorAll("[data-s]").forEach((b) => (b.onclick = async () => { state.sessionId = b.dataset.s; store.set("session", state.sessionId); renderHome(); await loadRoster(); renderHome(); }));
-  $("signOut").onclick = async () => { await supa.auth.signOut(); state.user = null; state.sessions = []; state.roster = []; renderHome(); };
+  $("signOut").onclick = async () => {
+    handoff = null; try { sessionStorage.removeItem("sg:sp"); } catch (_) {}
+    if (supa) await supa.auth.signOut();
+    state.user = null; state.sessions = []; state.roster = []; renderHome();
+  };
   const sn = state.sessions.find((x) => x.id === state.sessionId);
   $("boardCard").style.display = sn ? "block" : "none";
   if (sn) $("boardTitle").textContent = sn.name;
@@ -220,7 +265,7 @@ $("verify").onclick = async () => {
   if (error) return err("That code didn't work. Try again.");
   closeSheet("signin"); loadUser();
 };
-if (supa) supa.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") loadUser(); });
+if (supa) supa.auth.onAuthStateChange((ev) => { if (!handoffLive() && (ev === "SIGNED_IN" || ev === "SIGNED_OUT")) loadUser(); });
 
 // ── screens ──
 function show(id) { document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("on", s.id === id)); }
@@ -250,12 +295,12 @@ function renderLineup() {
   $("lineSub").textContent = `90-second matches. Winner stays on; on a draw, the team on longest goes off. You play ${NIGHT_MATCHES} matches.`;
   $("teams").innerHTML = ts.map((t, i) => teamHtml(t, i === 0)).join("");
 }
-$("kickoff").onclick = () => { goLandscape(); state.night = startNight(state.teams); nextStep(); };
+$("kickoff").onclick = () => { goFull(); state.night = startNight(state.teams); nextStep(); };
 
 function nextStep() {
   const n = state.night;
   if (n.over) return endNight();
-  if (yourTeamOn(n)) return playMatch();
+  if (yourTeamOn(n)) return turnPrompt(playMatch);
   // Your team is waiting: the computer plays the match on the pitch.
   const res = simulate(n, (Date.now() ^ (Math.random() * 1e9)) >>> 0);
   renderBetween(res, false);
@@ -284,29 +329,48 @@ function renderBetween(res, yours, extra = {}) {
   $("btGo").textContent = n.over ? "See your night" : yourTeamOn(n) ? "Play next match" : "Watch the next result";
   show("between");
 }
-$("btGo").onclick = () => { if (!state.night.over && yourTeamOn(state.night)) goLandscape(); nextStep(); };
+$("btGo").onclick = () => { if (!state.night.over && yourTeamOn(state.night)) goFull(); nextStep(); };
 
 // ── landscape ──
+// Matches are drawn sideways. If the phone is held upright (or auto-rotate is off) we turn the
+// match screen ourselves, so nobody has to change a phone setting: they just turn the phone.
 const portrait = () => window.innerHeight > window.innerWidth;
-async function goLandscape() {
+let turned = false;
+function layoutMatch() {
+  const m = $("match");
+  turned = portrait();
+  m.classList.toggle("turned", turned);
+  if (turned) { m.style.width = `${window.innerHeight}px`; m.style.height = `${window.innerWidth}px`; }
+  else { m.style.width = ""; m.style.height = ""; }
+  view && view.refresh && view.refresh();
+}
+window.addEventListener("resize", () => { if (view) layoutMatch(); });
+window.addEventListener("orientationchange", () => setTimeout(() => { if (view) layoutMatch(); }, 250));
+/** Pointer position inside the match screen, which may be turned a quarter. */
+function local(e) {
+  if (!turned) return { x: e.clientX, y: e.clientY };
+  return { x: e.clientY, y: window.innerWidth - e.clientX };
+}
+async function goFull() {
   try {
+    const standalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
     const el = document.documentElement;
-    if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" });
-    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape");
-  } catch (_) { /* iPhones can't lock: the rotate screen asks instead */ }
+    if (!standalone && !document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" });
+  } catch (_) {}
 }
-function leaveLandscape() {
-  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (_) {}
-  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (_) {}
+function leaveFull() { try { if (document.fullscreenElement) document.exitFullscreen(); } catch (_) {} }
+/** Before a match on an upright phone: ask them to turn it, then start either way. */
+function turnPrompt(go) {
+  if (!portrait() || (state.night && state.night.turnShown)) return go();
+  if (state.night) state.night.turnShown = true;
+  const t = $("turnPrompt");
+  t.classList.add("on");
+  let done = false;
+  const start = () => { if (done) return; done = true; t.classList.remove("on"); window.removeEventListener("resize", onTurn); go(); };
+  const onTurn = () => { if (!portrait()) start(); };
+  window.addEventListener("resize", onTurn);
+  $("turnGo").onclick = start;
 }
-let rotPaused = false;
-function checkRotation() {
-  if (!view) return;
-  if (portrait()) { if (!rotPaused) { rotPaused = true; view.pause(); } }
-  else if (rotPaused) { rotPaused = false; if (!$("paused").classList.contains("on") && !$("tutorial").classList.contains("on")) view.resume(); }
-}
-window.addEventListener("resize", checkRotation);
-window.addEventListener("orientationchange", () => setTimeout(checkRotation, 200));
 
 // ── a match ──
 let view = null, mt = null, hudCache = {}, toastT = null;
@@ -320,16 +384,16 @@ function playMatch() {
   $("hHome").style.background = home.color; $("hAway").style.background = away.color;
   hudCache = {};
   show("match");
+  layoutMatch();
   audio();
   view = startMatch($("stage"), mt, { homeColor: home.color, awayColor: away.color, onEvent, onTick });
   sfx.whistle(false);
-  rotPaused = false; setTimeout(checkRotation, 80);
   if (!store.get("tutorialDone", false)) {
     $("tutorial").classList.add("on");
     setTimeout(() => view && view.pause(), 60);
   }
 }
-$("tutorial").onclick = () => { $("tutorial").classList.remove("on"); store.set("tutorialDone", true); if (view && !portrait()) view.resume(); };
+$("tutorial").onclick = () => { $("tutorial").classList.remove("on"); store.set("tutorialDone", true); view && view.resume(); };
 
 function toast(text, sub, ms = 1300, bad = false) {
   $("toast").classList.toggle("bad", bad);
@@ -389,8 +453,8 @@ async function endMatch() {
   prog.goals += userGoals; saveProg();
   mt = null;
   renderBetween(res, true, { sub: `+${xp} XP${userGoals ? ` · you scored ${userGoals}` : ""}` });
-  if (supa && state.user && state.sessionId && state.linked) {
-    try { await supa.rpc("sb_submit", { _s: state.sessionId, _mode: "match", _score: pts, _duration: P.DUR, _meta: { gf: s.score[0], ga: s.score[1], goals: userGoals, game: "football5" } }); } catch (_) {}
+  if (db() && state.user && state.sessionId && state.linked) {
+    try { await db().rpc("sb_submit", { _s: state.sessionId, _mode: "match", _score: pts, _duration: P.DUR, _meta: { gf: s.score[0], ga: s.score[1], goals: userGoals, game: "football5" } }); } catch (_) {}
   }
 }
 
@@ -416,10 +480,10 @@ function endNight() {
   show("nightover");
 }
 $("again").onclick = () => $("goFootball").onclick();
-$("toHome").onclick = () => { leaveLandscape(); show("home"); renderHome(); if (state.user) loadBoard($("homeBoard")); };
+$("toHome").onclick = () => { leaveFull(); show("home"); renderHome(); if (state.user) loadBoard($("homeBoard")); };
 
 $("pauseBtn").onclick = () => { if (view) { view.pause(); openSheet("paused"); } };
-$("resume").onclick = () => { closeSheet("paused"); if (view && !portrait()) view.resume(); };
+$("resume").onclick = () => { closeSheet("paused"); view && view.resume(); };
 $("quit").onclick = () => { closeSheet("paused"); view && view.destroy(); view = null; mt = null; state.night.over = true; endNight(); };
 document.addEventListener("visibilitychange", () => { if (document.hidden && view) { view.pause(); openSheet("paused"); } });
 
@@ -434,13 +498,15 @@ function setStick(x, y, on) {
 function setKnob(dx, dy) { $("knob").style.transform = `translate(${dx}px, ${dy}px)`; }
 $("joy").addEventListener("pointerdown", (e) => {
   if (!mt) return; e.preventDefault(); audio();
-  joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY;
-  setStick(e.clientX, e.clientY, true); setKnob(0, 0);
+  const p = local(e);
+  joy.id = e.pointerId; joy.ox = p.x; joy.oy = p.y;
+  setStick(p.x, p.y, true); setKnob(0, 0);
   try { $("joy").setPointerCapture(e.pointerId); } catch (_) {}
 });
 window.addEventListener("pointermove", (e) => {
   if (e.pointerId !== joy.id || !mt) return;
-  let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy;
+  const p = local(e);
+  let dx = p.x - joy.ox, dy = p.y - joy.oy;
   const d = Math.hypot(dx, dy);
   if (d > R) { joy.ox += (dx / d) * (d - R); joy.oy += (dy / d) * (d - R); dx = (dx / d) * R; dy = (dy / d) * R; setStick(joy.ox, joy.oy, true); }
   setKnob(dx, dy);
