@@ -1,4 +1,4 @@
-// Sessions Games — 5v5 football engine (pure, top-down). Units: metres and seconds.
+// Sessions Games: 5v5 football engine (pure, top-down). Units: metres and seconds.
 // Team 0 (yours) attacks toward y = 0; team 1 attacks toward y = L.
 // Each side: 4 outfield players and a keeper. Every player plays to their card:
 // pace, shooting, passing, defence, stamina and form all change what they can do.

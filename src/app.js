@@ -309,12 +309,12 @@ function nextStep() {
 function renderBetween(res, yours, extra = {}) {
   const n = state.night, T = n.teams;
   const ta = T[res.a], tb = T[res.b];
-  $("btScore").innerHTML = `<span style="color:${ta.color}">${res.sa}</span> – <span style="color:${tb.color}">${res.sb}</span>`;
+  $("btScore").innerHTML = `<span style="color:${ta.color}">${res.sa}</span>-<span style="color:${tb.color}">${res.sb}</span>`;
   $("btEyebrow").textContent = `${ta.label} v ${tb.label} · full time`;
   let line;
   if (yours) {
     const mine = res.a === 0 ? res.sa : res.sb, theirs = res.a === 0 ? res.sb : res.sa;
-    line = mine > theirs ? "You win — you stay on" : mine < theirs ? "You lose — you're off" : yourTeamOn(n) ? "Draw — you stay on" : "Draw — you've been on longest, you're off";
+    line = mine > theirs ? "You win, you stay on" : mine < theirs ? "You lose, you're off" : yourTeamOn(n) ? "Draw, you stay on" : "Draw. You've been on longest, so you're off";
   } else {
     const w = res.sa > res.sb ? ta : res.sb > res.sa ? tb : null;
     line = w ? `${w.label} win and stay on` : "Draw";
@@ -324,8 +324,8 @@ function renderBetween(res, yours, extra = {}) {
   const [a, b] = n.pitch;
   const chip = (t) => `<span class="qi"><i style="background:${t.color}"></i>${t.id === 0 ? "You" : t.label}</span>`;
   $("btNext").innerHTML = n.over ? `<span class="small">Your ${NIGHT_MATCHES} matches are done.</span>` : `<div class="queue">${chip(T[a])}<span class="small" style="align-self:center">v</span>${chip(T[b])}</div>`;
-  $("btQueue").innerHTML = n.queue.map((id) => chip(T[id])).join("") || `<span class="small">Nobody — two teams tonight.</span>`;
-  $("btResults").innerHTML = n.results.slice().reverse().map((r) => `<div class="res"><span class="grow">${T[r.a].label} v ${T[r.b].label}${r.simulated ? "" : " · you"}</span><b>${r.sa} – ${r.sb}</b></div>`).join("");
+  $("btQueue").innerHTML = n.queue.map((id) => chip(T[id])).join("") || `<span class="small">Nobody waiting. Just two teams tonight.</span>`;
+  $("btResults").innerHTML = n.results.slice().reverse().map((r) => `<div class="res"><span class="grow">${T[r.a].label} v ${T[r.b].label}${r.simulated ? "" : " · you"}</span><b>${r.sa}-${r.sb}</b></div>`).join("");
   $("btGo").textContent = n.over ? "See your night" : yourTeamOn(n) ? "Play next match" : "Watch the next result";
   show("between");
 }
@@ -414,14 +414,14 @@ function onEvent(e) {
     setTimeout(() => sfx.whistle(false), 1900);
   } else if (e.type === "fulltime") {
     sfx.whistle(true);
-    toast("Full time", `${mt.score[0]} – ${mt.score[1]}`, 1600);
+    toast("Full time", `${mt.score[0]}-${mt.score[1]}`, 1600);
     setTimeout(endMatch, 1700);
   }
 }
 
 function onTick(s) {
   const me = ctrlP(s);
-  const sc = `${s.score[0]} – ${s.score[1]}`;
+  const sc = `${s.score[0]}-${s.score[1]}`;
   if (hudCache.sc !== sc) { $("hScore").textContent = sc; hudCache.sc = sc; }
   const c = Math.ceil(s.clock), cl = `${Math.floor(c / 60)}:${String(c % 60).padStart(2, "0")}`;
   if (hudCache.cl !== cl) { $("hClock").textContent = cl; hudCache.cl = cl; }
@@ -462,7 +462,7 @@ function endNight() {
   const n = state.night;
   const won = n.results.filter((r) => !r.simulated && ((r.a === 0 && r.sa > r.sb) || (r.b === 0 && r.sb > r.sa))).length;
   $("noPts").textContent = `${n.yourPoints} pts`;
-  $("noLine").textContent = won >= 4 ? "You ran the pitch tonight" : won >= 2 ? "Solid night" : "Tough night — go again";
+  $("noLine").textContent = won >= 4 ? "You ran the pitch tonight" : won >= 2 ? "Solid night" : "Tough night. Go again";
   $("noW").textContent = won; $("noG").textContent = n.yourGoals; $("noS").textContent = n.bestStreak;
   if (n.yourPlayed > 0) {
     const bonus = 30;
