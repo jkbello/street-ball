@@ -286,6 +286,7 @@ export function startMatch(parent, s, opts) {
   if (lite) s.lite = true;
   return {
     pause() { game.scene.pause("match"); },
+    skipReplay() { const sc = game.scene.getScene("match"); if (sc && sc.replay) sc.replay.i = sc.replay.frames.length; },
     resume() { game.scene.resume("match"); },
     refresh() { try { const [w, h] = dims(); game.scale.resize(w * dpr, h * dpr); game.scale.setZoom(1 / dpr); } catch (_) {} },
     destroy() { game.destroy(true); },

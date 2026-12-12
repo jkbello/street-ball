@@ -166,7 +166,15 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .replaytag { position: absolute; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none; opacity: 0; transition: opacity .25s; box-shadow: inset 0 46px 0 #000, inset 0 -46px 0 #000; }
 .replaytag b { position: absolute; left: 18px; top: 8px; font-family: "Lilita One"; font-weight: 400; font-size: 22px; color: var(--lime); letter-spacing: .06em; }
 .replaytag b::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--coral); margin-right: 8px; vertical-align: middle; animation: blink 1s steps(2) infinite; }
-.replaytag.on { opacity: 1; }
+.replaytag.on { opacity: 1; pointer-events: auto; }
+.replaytag i { position: absolute; right: 18px; top: 12px; font-style: normal; font-weight: 900; font-size: 13px; color: rgba(255,255,255,.8); }
+.statrow { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 10px; margin-top: 10px; font-weight: 900; }
+.statrow .lab { grid-column: 1 / -1; text-align: center; font-size: 11px; letter-spacing: .12em; color: var(--muted, rgba(255,255,255,.6)); margin-bottom: -6px; }
+.statrow .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,.08); }
+.statrow .bar b { display: block; height: 100%; }
+.statrow span:last-child { text-align: right; }
+.potm { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.potm .o { font-family: "Lilita One"; font-size: 30px; width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; color: #17200a; }
 /* Super: a meter that fills from good play, then one big move */
 #bSuper { width: 68px; height: 68px; right: 118px; bottom: 104px; background: #1d1450; color: rgba(255,255,255,.55); font-family: "Lilita One"; font-weight: 400; font-size: 12px; line-height: 1; text-align: center; box-shadow: 0 6px 0 #0b0720, 0 12px 24px rgba(0,0,0,.3); --sc: #c8ff2e; overflow: visible; }
 #bSuper .meter { position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; -webkit-mask: radial-gradient(circle, transparent 37px, #000 38px); mask: radial-gradient(circle, transparent 37px, #000 38px); }
@@ -311,6 +319,7 @@ input:focus { outline: none; border-color: var(--cyan); }
   <div class="big" id="btScore" style="margin-top:10px">2-1</div>
   <h2 style="font-size:30px;margin-top:8px" id="btLine">You stay on</h2>
   <p class="small" id="btSub" style="margin-top:6px"></p>
+  <div class="panel" id="btStatsP"><div class="eyebrow">Player of the match</div><div id="btPotm"></div><div id="btStats" style="margin-top:6px"></div></div>
   <div class="panel"><div class="eyebrow">On next</div><div id="btNext" style="margin-top:10px"></div><div class="eyebrow" style="margin-top:16px">Waiting</div><div class="queue" id="btQueue"></div></div>
   <div class="panel"><div class="eyebrow">Tonight so far</div><div id="btResults" style="margin-top:6px"></div></div>
   <div style="height:100px"></div>
@@ -354,7 +363,7 @@ input:focus { outline: none; border-color: var(--cyan); }
   </div>
   <canvas class="radar" id="radar" width="312" height="208"></canvas>
   <div class="comm" id="comm"></div>
-  <div class="replaytag" id="replayTag"><b>REPLAY</b></div>
+  <div class="replaytag" id="replayTag"><b>REPLAY</b><i>Tap to skip</i></div>
   <div class="kotip" id="koTip">YOUR KICK-OFF · PASS OR SHOOT TO START</div>
   <div class="oppsup" id="oppSup">THEIR SUPER IS READY</div>
   <div class="supban" id="supBan"><b id="supBanT">THUNDER</b><span id="supBanS">MUSA</span></div>
@@ -402,6 +411,7 @@ input:focus { outline: none; border-color: var(--cyan); }
 <div class="sheet" id="paused"><div class="body">
   <h2 style="font-size:36px">Paused</h2>
   <button class="btn lime" id="resume" style="margin-top:16px">Resume</button>
+  <button class="btn ghost" id="gfx" style="margin-top:12px">Graphics: Full</button>
   <button class="btn ghost" id="quit" style="margin-top:12px">End the night</button>
 </div></div>
 

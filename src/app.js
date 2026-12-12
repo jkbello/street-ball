@@ -347,7 +347,8 @@ function addXp(n) {
 }
 
 // ── sign in ──
-function openSheet(id) { $(id).classList.add("on"); }
+function openSheet(id) {
+  if (id === "paused") gfxLabel(); $(id).classList.add("on"); }
 function closeSheet(id) { $(id).classList.remove("on"); }
 const err = (m) => ($("err").textContent = m || "");
 $("closeSignin").onclick = () => closeSheet("signin");
@@ -517,6 +518,16 @@ function nextStep() {
   renderBetween(res, false);
 }
 
+/** Possession, shots, passes, tackles, and the best player on the pitch. */
+function matchStats(s) {
+  const st = s.stats, tp = st.poss[0] + st.poss[1] || 1;
+  const won = s.score[0] > s.score[1] ? 0 : s.score[1] > s.score[0] ? 1 : -1;
+  const rate = (p) => p.goals * 3 + p.assists * 2 + (p.tk || 0) * 0.6 + (p.sv || 0) * 0.8 + (p.ps || 0) * 0.08 + (p.sh || 0) * 0.3 + (p.team === won ? 1 : 0);
+  const best = s.players.slice().sort((a, b) => rate(b) - rate(a))[0];
+  const bits = [best.goals && `${best.goals} goal${best.goals > 1 ? "s" : ""}`, best.assists && `${best.assists} assist${best.assists > 1 ? "s" : ""}`, best.tk && `${best.tk} tackles won`, best.sv && `${best.sv} saves`].filter(Boolean);
+  return { poss: [Math.round((st.poss[0] / tp) * 100), 100 - Math.round((st.poss[0] / tp) * 100)], shots: st.shots, passes: st.passes, tackles: st.tackles,
+    potm: { name: best.me ? prog.name || best.name : best.name, team: best.team, me: best.me, ovr: best.card.overall, what: bits.join(" · ") || "Ran the game" } };
+}
 function renderBetween(res, yours, extra = {}) {
   const n = state.night, T = n.teams;
   const ta = T[res.a], tb = T[res.b];
@@ -531,6 +542,15 @@ function renderBetween(res, yours, extra = {}) {
     line = w ? `${w.label} win and stay on` : "Draw";
   }
   $("btLine").textContent = line;
+  const S = extra.stats;
+  $("btStatsP").style.display = S ? "" : "none";
+  if (S) {
+    const c0 = state.colors ? state.colors[0] : prog.kit, c1 = state.colors ? state.colors[1] : "#ff5470";
+    const row = (lab, a, b, pct) => { const t = a + b || 1; return `<div class="statrow"><div class="lab">${lab}</div><span>${a}${pct ? "%" : ""}</span><div class="bar"><b style="width:${(a / t) * 100}%;background:${c0}"></b><b style="width:${(b / t) * 100}%;background:${c1}"></b></div><span>${b}${pct ? "%" : ""}</span></div>`; };
+    $("btStats").innerHTML = row("POSSESSION", S.poss[0], S.poss[1], true) + row("SHOTS", S.shots[0], S.shots[1]) + row("PASSES", S.passes[0], S.passes[1]) + row("TACKLES WON", S.tackles[0], S.tackles[1]);
+    const P2 = S.potm;
+    $("btPotm").innerHTML = `<div class="potm"><div class="o" style="background:${P2.team === 0 ? c0 : c1}">${P2.ovr}</div><div class="grow"><div style="font-weight:900;font-size:17px">${esc(P2.name)}${P2.me ? " (you!)" : ""}</div><div class="small">${esc(P2.what)}</div></div></div>`;
+  }
   $("btSub").textContent = extra.sub || (yours ? "" : "You were waiting. Here's how it went.");
   const [a, b] = n.pitch;
   const chip = (t) => `<span class="qi"><i style="background:${t.color}"></i>${t.id === 0 ? "You" : t.label}</span>`;
@@ -752,8 +772,9 @@ function onTick(s) {
     $("supMeter").style.background = `conic-gradient(${A.color} ${hy * 3.6}deg, rgba(255,255,255,.12) 0)`;
     hudCache.sk = sk;
   }
-  const ko = s.kickWait && s.kickTeam === 0 && s.pause <= 0;
-  if (hudCache.ko !== ko) { $("koTip").classList.toggle("on", ko); hudCache.ko = ko; }
+  // Kick-off prompt: yours waits for you; theirs counts down so you can get set.
+  const koTxt = !s.kickWait || s.pause > 0 ? "" : s.kickTeam === 0 ? "YOUR KICK-OFF · PASS OR SHOOT TO START" : s.koDelay > 0 ? `THEIR KICK-OFF · ${Math.ceil(s.koDelay)}` : "";
+  if (hudCache.ko !== koTxt) { const k = $("koTip"); if (koTxt) k.textContent = koTxt; k.classList.toggle("on", !!koTxt); k.style.background = s.kickTeam === 0 ? "" : "rgba(255,84,112,.95)"; k.style.color = s.kickTeam === 0 ? "" : "#fff"; hudCache.ko = koTxt; }
   const opp = s.hype[1] >= 1;
   if (hudCache.opp !== opp) { $("oppSup").classList.toggle("on", opp); hudCache.opp = opp; }
   const lab2 = me && s.ball.owner === me ? "THROUGH" : "SWITCH";
@@ -788,7 +809,7 @@ async function endMatch() {
   bump("streak", 0, n.streak);
   mt = null;
   if (state.challenge) return challengeDone(s.score[0], s.score[1], xp);
-  renderBetween(res, true, { sub: `+${xp} XP${userGoals ? ` · you scored ${userGoals}` : ""}` });
+  renderBetween(res, true, { sub: `+${xp} XP${userGoals ? ` · you scored ${userGoals}` : ""}`, stats: matchStats(s) });
   if (db() && state.user && state.sessionId && state.linked) {
     try { await db().rpc("sb_submit", { _s: state.sessionId, _mode: "match", _score: pts, _duration: P.DUR, _meta: { gf: s.score[0], ga: s.score[1], goals: userGoals, game: "football7" } }); } catch (_) {}
   }
@@ -908,6 +929,9 @@ function pad(id, down, up) {
 pad("bPrim", () => { mt.input.a = "primary"; });
 pad("bShoot", () => { mt.input.a = "shootStart"; mt.input.shootDown = true; }, () => { mt.input.shootDown = false; });
 pad("bSuper", () => { mt.input.a = "super"; });
+$("replayTag").addEventListener("pointerdown", () => view && view.skipReplay && view.skipReplay());
+const gfxLabel = () => ($("gfx").textContent = `Graphics: ${store.get("lite", false) ? "Lite (faster)" : "Full"}`);
+$("gfx").onclick = () => { store.set("lite", !store.get("lite", false)); gfxLabel(); toast("Graphics", "Changes from your next match", 1400); };
 pad("bThru", () => { mt.input.a = "through"; });
 pad("bSprint", () => { mt.input.sprint = true; $("bSprint").classList.add("on"); }, () => { mt.input.sprint = false; $("bSprint").classList.remove("on"); });
 ["touchmove", "gesturestart", "dblclick", "contextmenu"].forEach((t) => $("match").addEventListener(t, (e) => e.preventDefault(), { passive: false }));

@@ -95,7 +95,8 @@ export function create(seed, home, away, opts = {}) {
     rand: rng(seed || 1), t: 0, clock: opts.dur || P.DUR, score: [0, 0], pause: 0, over: false, events: [],
     ball: { x: P.W / 2, y: P.L / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: null, shot: null },
     players: [], lastPasser: null, charge: null, switchT: 0, slow: 0, aiOnly: !!opts.aiOnly,
-    hype: [0, 0], vision: null, wind: [0, 0], full: [0, 0], passTo: null, kickTeam: 0, kickFresh: null, // hype: each team's Super meter, 0..1
+    hype: [0, 0], vision: null, wind: [0, 0], full: [0, 0], passTo: null, kickTeam: 0, kickFresh: null, koDelay: 0,
+    stats: { shots: [0, 0], passes: [0, 0], tackles: [0, 0], poss: [0, 0] }, // for the after-match screen // hype: each team's Super meter, 0..1
     input: { jx: 0, jy: 0, a: null, shootDown: false, sprint: false },
   };
   for (const [team, side] of [[0, home], [1, away]]) {
@@ -184,6 +185,8 @@ function kickoff(s, team) {
   st.fx = 0; st.fy = team === 0 ? -1 : 1;
   s.kickTeam = team; s.passTo = null; s.kickFresh = st; // a computer kick-off taker passes first
   s.kickWait = true; // nothing moves and the clock waits until the kick-off is taken
+  // When the computer kicks off it waits a couple of seconds first, so you can get set.
+  s.koDelay = s.aiOnly ? 0.3 : team === 1 ? 2.2 : 0;
   Object.assign(s.ball, { x: P.W / 2, y: P.L / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: st, last: st, shot: null });
   for (const q of s.players) q.ctrl = false;
   if (!s.aiOnly) {
@@ -207,8 +210,8 @@ function kick(s, p, vx, vy, kind, extra) {
   b.owner = null; b.vx = vx; b.vy = vy; b.last = p; p.kickCd = P.KICK_CD; s.kickFresh = null; s.kickWait = false;
   b.vz = kind === "shot" ? 1.5 + s.rand() * 2.5 : kind === "pass" && len(vx, vy) > 17 ? 3 : 0;
   b.shot = kind === "shot" ? { team: p.team, by: p } : null;
-  if (kind === "pass") s.lastPasser = p;
-  if (kind === "shot") hype(s, p.team, 0.03);
+  if (kind === "pass") { s.lastPasser = p; s.stats.passes[p.team]++; p.ps = (p.ps || 0) + 1; }
+  if (kind === "shot") { hype(s, p.team, 0.03); s.stats.shots[p.team]++; p.sh = (p.sh || 0) + 1; }
   emit(s, kind, Object.assign({ team: p.team, name: p.name, user: p.ctrl, x: p.x, y: p.y }, extra || {}));
 }
 
@@ -285,7 +288,7 @@ function tackle(s, p) {
     s.ball.owner = null; s.ball.last = p; s.ball.shot = null;
     s.ball.vx = (s.rand() - 0.5) * 6; s.ball.vy = dir * (3 + s.rand() * 3);
     c.stun = p.has("defence") || supOn(p, "defence") ? 0.7 : 0.45; c.kickCd = 0.4;
-    hype(s, p.team, 0.12);
+    hype(s, p.team, 0.12); s.stats.tackles[p.team]++; p.tk = (p.tk || 0) + 1;
     emit(s, "tackle", { name: p.name, victim: c.name, user: p.ctrl, victimUser: c.ctrl, x: p.x, y: p.y, wall: p.has("defence"), lockdown: supOn(p, "defence") });
   } else { p.stun = P.STUN; emit(s, "missTackle", { name: p.name, user: p.ctrl }); }
 }
@@ -301,6 +304,7 @@ function aiThink(s, p) {
   // Waiting for the kick-off: the other side stays where it is, outside the circle.
   if (s.kickWait && p.team !== s.kickTeam) { p.tx = p.x; p.ty = p.y; return; }
   // Kick-off: like real football, the taker plays it to a teammate instead of running at goal.
+  if (b.owner === p && s.kickFresh === p && s.koDelay > 0) { p.tx = p.x; p.ty = p.y; p.want = null; return; }
   if (b.owner === p && s.kickFresh === p) {
     const to = mates(s, p).filter((m) => laneOpen(s, p, m.x, m.y, 1.0)).sort((m1, m2) => len(m1.x - p.x, m1.y - p.y) - len(m2.x - p.x, m2.y - p.y))[0];
     if (to) { p.want = { a: "pass", to }; return; }
@@ -444,6 +448,8 @@ export function step(s, dt) {
   // The clock only runs once the kick-off is taken (a pass, a shot, or dribbling out of the circle).
   if (s.kickWait && s.ball.owner && len(s.ball.x - P.W / 2, s.ball.y - P.L / 2) > 5) s.kickWait = false;
   if (!s.kickWait) s.clock -= dt;
+  else if (s.koDelay > 0) s.koDelay -= dt;
+  if (!s.kickWait && s.ball.owner) s.stats.poss[s.ball.owner.team] += dt;
   if (s.clock <= 0) { s.clock = 0; s.over = true; emit(s, "fulltime", { score: s.score.slice() }); return; }
   s.switchT = Math.max(0, s.switchT - dt);
   if (s.passTo && (s.passTo.t -= dt) <= 0) s.passTo = null;
@@ -564,7 +570,7 @@ export function step(s, dt) {
         const hold = !thunder && sp2 < 19 + (k.ab.cat ? 3 : 0) && s.rand() < (k.ab.cat ? 0.75 : 0.6);
         if (hold) { b.owner = k; b.last = k; b.shot = null; k.hold = 0; emit(s, "save", { name: k.name, team: k.team, held: true, cat: k.ab.cat }); }
         else { b.x = px0; b.y = py0; b.vx = (s.rand() - 0.5) * 14; b.vy = -b.vy * 0.35; b.vz = 2; b.last = k; b.shot = null; k.kickCd = 0.3; emit(s, "save", { name: k.name, team: k.team, held: false, cat: k.ab.cat, thunder }); }
-        hype(s, k.team, 0.1);
+        hype(s, k.team, 0.1); k.sv = (k.sv || 0) + 1;
         return;
       }
     }
