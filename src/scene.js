@@ -3,7 +3,7 @@
 // toward y = 0), so every position is turned a quarter before it is drawn:
 //   screen x = (pitch length - y), screen y = x.
 import Phaser from "phaser";
-import { P, step, ctrlP } from "./engine5.js";
+import { P, step, ctrlP, ABIL } from "./engine5.js";
 
 const PX = 30; // pixels per metre
 const M = 3; // run-off around the pitch, metres
@@ -26,6 +26,13 @@ export function startMatch(parent, s, opts) {
       this.ring = this.add.image(0, 0, "ring").setDepth(4);
       this.arrow = this.add.image(0, 0, "arrow").setDepth(29).setAlpha(0.9);
       this.label = this.add.text(0, 0, "", { fontFamily: "Lilita One, sans-serif", fontSize: "22px", color: "#ffffff", stroke: "#110b2b", strokeThickness: 6 }).setOrigin(0.5, 1).setDepth(40);
+      this.sub = this.add.text(0, 0, "", { fontFamily: "Nunito, sans-serif", fontStyle: "900", fontSize: "12px", color: "#ffffff", stroke: "#110b2b", strokeThickness: 4 }).setOrigin(0.5, 1).setDepth(40);
+      // Ability effects: Lockdown zones, ball trails, a Thunder fireball.
+      this.zones = this.add.graphics().setDepth(3);
+      const trail = (cfg) => this.add.particles(0, 0, "glow", Object.assign({ lifespan: 280, scale: { start: 0.32, end: 0 }, alpha: { start: 0.7, end: 0 }, blendMode: "ADD", frequency: 18, emitting: false }, cfg)).setDepth(29);
+      this.trail = trail({});
+      this.fire = trail({ lifespan: 420, scale: { start: 0.7, end: 0.05 }, alpha: { start: 1, end: 0 }, frequency: 8, tint: [0xffe066, 0xff8a3d, 0xff5470], speed: { min: 10, max: 60 } });
+      this.ghostT = 0;
       this.confetti = this.add.particles(0, 0, "dot", {
         speed: { min: 180, max: 520 }, angle: { min: 200, max: 340 }, gravityY: 600, lifespan: 1600,
         scale: { start: 1, end: 0.4 }, quantity: 0, emitting: false, rotate: { min: 0, max: 360 },
@@ -43,7 +50,14 @@ export function startMatch(parent, s, opts) {
     fit() {
       // Show about 20 metres top to bottom and at most 32 metres across.
       const cam = this.cameras.main, w = this.scale.width, h = this.scale.height;
-      cam.setZoom(Math.max(h / (20 * PX), w / (32 * PX)));
+      this.baseZoom = Math.max(h / (20 * PX), w / (32 * PX));
+      cam.setZoom(this.baseZoom);
+    }
+
+    /** A ring that bursts out from a point, in the ability's colour. */
+    shock(x, y, color, size = 5, ms = 600) {
+      const r = this.add.image(x, y, "ring").setTint(color).setDepth(28).setBlendMode(Phaser.BlendModes.ADD).setScale(0.4);
+      this.tweens.add({ targets: r, scale: size, alpha: 0, duration: ms, ease: "Cubic.easeOut", onComplete: () => r.destroy() });
     }
 
     makeTextures() {
@@ -72,6 +86,11 @@ export function startMatch(parent, s, opts) {
       g.clear(); g.fillStyle(0xffffff, 1); g.fillTriangle(10, 0, 20, 14, 0, 14); g.generateTexture("arrow", 20, 14);
       g.clear(); g.fillStyle(0xffffff, 1); g.fillRect(0, 0, 8, 5); g.generateTexture("dot", 8, 5);
       g.destroy();
+      // A soft round glow for auras and trails.
+      const cv = this.textures.createCanvas("glow", 96, 96), ctx = cv.getContext();
+      const grd = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
+      grd.addColorStop(0, "rgba(255,255,255,1)"); grd.addColorStop(0.35, "rgba(255,255,255,.55)"); grd.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = grd; ctx.fillRect(0, 0, 96, 96); cv.refresh();
     }
 
     drawPitch() {
@@ -112,7 +131,10 @@ export function startMatch(parent, s, opts) {
       const shadow = this.add.image(0, 0, "shadow").setScale(0.75).setAlpha(0.28).setDepth(2);
       const body = this.add.image(0, 0, "pl0").setTint(p.gk ? keeperColor : color).setDepth(10);
       const head = this.add.image(0, 0, (p.name.length + p.idx) % 3 === 0 ? "headL" : "head").setDepth(11).setScale(1.05);
-      return { p, shadow, body, head, phase: Math.random() * 4 };
+      // Players with traits carry a faint glow in their main trait's colour; On Fire burns orange.
+      const tc = p.ab.traits.length ? hex(ABIL[p.ab.traits[0]].color) : p.ab.onFire ? 0xff8a3d : null;
+      const aura = this.add.image(0, 0, "glow").setDepth(3).setBlendMode(Phaser.BlendModes.ADD).setVisible(tc != null).setTint(tc ?? 0xffffff);
+      return { p, shadow, body, head, aura, tc, phase: Math.random() * 4 };
     }
 
     update(_t, dms) {
@@ -138,7 +160,17 @@ export function startMatch(parent, s, opts) {
         this.confetti.explode(70);
         if (yours) this.cameras.main.flash(220, 255, 255, 255, false);
       }
-      if (e.type === "shot") this.cameras.main.shake(90, 0.003);
+      if (e.type === "shot") this.cameras.main.shake(e.thunder ? 260 : 90, e.thunder ? 0.012 : 0.003);
+      if (e.type === "super") {
+        const c = hex(ABIL[e.key].color), x = SX(e.y), y = SY(e.x), cam = this.cameras.main;
+        this.shock(x, y, c, 7, 700); this.time.delayedCall(120, () => this.shock(x, y, 0xffffff, 4, 500));
+        const col = Phaser.Display.Color.IntegerToColor(c);
+        cam.flash(260, col.red, col.green, col.blue, false);
+        cam.zoomTo(this.baseZoom * 1.22, 260, "Cubic.easeOut");
+        this.time.delayedCall(900, () => cam.zoomTo(this.baseZoom, 500, "Cubic.easeInOut"));
+      }
+      if (e.type === "tackle" && (e.wall || e.lockdown)) this.shock(SX(e.y), SY(e.x), hex(ABIL.defence.color), e.lockdown ? 3.5 : 2, 400);
+      if (e.type === "save" && e.cat) this.shock(this.ball.x, this.ball.y, 0xffffff, 2.2, 380);
       onEvent && onEvent(e);
     }
 
@@ -154,20 +186,48 @@ export function startMatch(parent, s, opts) {
         sp.shadow.setPosition(x + 4, y + 6);
         sp.body.setAlpha(p.stun > 0 ? 0.6 : 1);
         sp.body.setScale(p.sprinting ? 1.06 : 1);
+        // Auras: a big pulsing glow while a Super runs, a faint one for traits.
+        const sup = p.sup, wind = s.wind[p.team] > 0;
+        if (sup || wind) {
+          const c = hex(ABIL[sup ? sup.key : "stamina"].color);
+          sp.aura.setVisible(true).setTint(c).setPosition(x, y).setScale((sup ? 1.35 : 0.95) + Math.sin(s.t * 14) * 0.12).setAlpha(sup ? 0.95 : 0.55);
+          if (sup && sup.key === "pace" && v > 2 && this.ghostT <= 0) {
+            const gh = this.add.image(x, y, sp.body.texture.key).setRotation(sp.body.rotation).setTint(c).setAlpha(0.55).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
+            this.tweens.add({ targets: gh, alpha: 0, scale: 0.8, duration: 260, onComplete: () => gh.destroy() });
+          }
+        } else if (sp.tc != null) {
+          sp.aura.setVisible(true).setTint(sp.tc).setPosition(x, y).setScale(0.78 + Math.sin(s.t * 3 + sp.phase) * 0.05).setAlpha(0.32);
+        } else sp.aura.setVisible(false);
+      }
+      this.ghostT = this.ghostT <= 0 ? 0.045 : this.ghostT - dt;
+      // Lockdown: a gold zone around the defender; attackers inside it slow down.
+      this.zones.clear();
+      for (const p of s.players) if (p.sup && p.sup.key === "defence") {
+        this.zones.fillStyle(hex(ABIL.defence.color), 0.12 + Math.sin(s.t * 10) * 0.04).fillCircle(SX(p.y), SY(p.x), 5 * PX);
+        this.zones.lineStyle(3, hex(ABIL.defence.color), 0.7).strokeCircle(SX(p.y), SY(p.x), 5 * PX);
       }
       const z = b.z || 0;
       this.ball.setPosition(SX(b.y), SY(b.x) - z * PX * 0.9).setScale(1 + z * 0.12);
       this.ball.rotation += Math.hypot(b.vx, b.vy) * dt * 0.6;
       this.ballShadow.setPosition(SX(b.y) + 3, SY(b.x) + 5).setScale(0.45 + z * 0.05).setAlpha(Math.max(0.12, 0.35 - z * 0.05));
+      // Ball trails: fire for a Thunder shot, the passer's colour for Vision and Maestro balls, white for anything fast.
+      const bsp = Math.hypot(b.vx, b.vy), thunder = b.shot && b.shot.thunder;
+      this.fire.setPosition(this.ball.x, this.ball.y); this.fire.emitting = !!thunder && !b.owner;
+      this.trail.setPosition(this.ball.x, this.ball.y);
+      const tcol = s.vision ? hex(ABIL.passing.color) : b.shot ? 0xffffff : b.last && b.last.has && b.last.has("passing") ? hex(ABIL.passing.color) : 0xffffff;
+      this.trail.setParticleTint(tcol);
+      this.trail.emitting = !thunder && !b.owner && bsp > 13;
 
       const me = ctrlP(s);
       if (me) {
         const x = SX(me.y), y = SY(me.x), dx = -me.fy, dy = me.fx;
         this.ring.setVisible(true).setPosition(x, y).setScale(0.75 + Math.sin(s.t * 8) * 0.04);
         this.ring.setTint(b.owner === me ? 0xc8ff2e : 0x36e3ff);
-        this.label.setVisible(true).setText(me.name.split(" ")[0]).setPosition(x, y - 30);
+        this.label.setVisible(true).setText(me.name.split(" ")[0]).setPosition(x, y - 42);
+        const tr = me.ab.traits.map((k) => ABIL[k].trait.toUpperCase()).join(" · ");
+        this.sub.setVisible(!!tr).setText(tr).setColor(me.ab.traits.length ? ABIL[me.ab.traits[0]].color : "#fff").setPosition(x, y - 26);
         this.arrow.setVisible(true).setPosition(x + dx * 36, y + dy * 36).setRotation(Math.atan2(dy, dx) + Math.PI / 2);
-      } else { this.ring.setVisible(false); this.label.setVisible(false); this.arrow.setVisible(false); }
+      } else { this.ring.setVisible(false); this.label.setVisible(false); this.sub.setVisible(false); this.arrow.setVisible(false); }
 
       // Follow the ball, looking ahead in the direction of play.
       const cam = this.cameras.main;

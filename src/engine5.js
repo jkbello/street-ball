@@ -43,18 +43,47 @@ export function cardOf(m) {
   return { pace: v("pace"), shooting: v("shooting"), passing: v("passing"), defence: v("defence"), stamina: v("stamina"), form: v("form"), overall: v("overall") };
 }
 
+// ── abilities ──
+// Every stat of 78 or more unlocks that stat's trait (a player shows their best two).
+// Each player's best stat is also their Super: one big move, charged by good team play.
+export const TRAIT_AT = 78;
+export const ABIL = {
+  pace: { trait: "Rocket", super: "Burst", color: "#36e3ff", tip: "Faster sprints, harder to catch", sup: "Unstoppable sprint: tackles bounce off" },
+  shooting: { trait: "Hitman", super: "Thunder", color: "#ff5470", tip: "Harder, truer shots from further out", sup: "Next shot is a rocket keepers can't hold" },
+  passing: { trait: "Maestro", super: "Vision", color: "#c8ff2e", tip: "Passes zip onto the boot", sup: "Team makes runs; next pass can't be cut out" },
+  defence: { trait: "Wall", super: "Lockdown", color: "#ffcc33", tip: "Longer reach, wins more tackles", sup: "Win every tackle near you; attackers slow down" },
+  stamina: { trait: "Engine", super: "Second Wind", color: "#b46bff", tip: "Sprints for much longer", sup: "Whole team refuels and runs faster" },
+};
+export const KEEPER_TRAIT = { trait: "Cat", color: "#ffffff", tip: "Bigger reach, holds more shots" };
+const STATS = ["pace", "shooting", "passing", "defence", "stamina"];
+const SUPER_T = { pace: 2.8, shooting: 6, passing: 4, defence: 4, stamina: 6 };
+
+/** A card's traits (best two stats at 78+) and its Super (best stat). Used on cards and in matches. */
+export function abilitiesOf(card, gk) {
+  const c = card || {};
+  const order = STATS.slice().sort((a, b) => (c[b] ?? 60) - (c[a] ?? 60));
+  const traits = order.filter((k) => (c[k] ?? 60) >= TRAIT_AT).slice(0, 2);
+  return { traits, superKey: order[0], onFire: (c.form ?? 60) >= 80, cat: !!gk && (c.defence ?? 60) >= 72 };
+}
+
 function mkPlayer(team, idx, m, gk) {
   const c = cardOf(m);
   const f = (c.form - 60) * 0.25; // form nudges everything a little
   const a = { pac: c.pace + f, sho: c.shooting + f, pas: c.passing + f, def: c.defence + f, sta: c.stamina + f };
+  const ab = abilitiesOf({ pace: a.pac, shooting: a.sho, passing: a.pas, defence: a.def, stamina: a.sta, form: c.form }, gk);
+  const has = (k) => ab.traits.includes(k);
   return {
     team, idx, gk: !!gk, id: m.id || m.user_id || `${team}-${idx}`, name: m.name, card: c, a, me: !!m.is_me, ctrl: false,
+    ab, has, sup: null, // sup: the Super running on this player, { key, t }
     x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, fx: 0, fy: team === 0 ? -1 : 1,
-    speed: 6.0 + sk(a.pac) * 1.5, stam: 1, drain: 0.42 * (1.35 - sk(a.sta) * 0.6),
+    // Pace now spreads players far more: 50 → 5.6 m/s, 90 → 7.8 m/s, Rocket adds more.
+    speed: 5.6 + sk(a.pac) * 2.2 + (has("pace") ? 0.35 : 0), stam: 1,
+    drain: 0.42 * (1.4 - sk(a.sta) * 0.7) * (has("stamina") ? 0.55 : 1),
     kickCd: 0, tackleCd: 0, stun: 0, think: 0, want: null, hold: 0, dive: 0, run: 0,
     goals: 0, assists: 0,
   };
 }
+const supOn = (p, key) => p.sup && p.sup.key === key;
 
 /** home/away: arrays of 5 roster members; the one with is_me (if any) is yours. */
 export function create(seed, home, away, opts = {}) {
@@ -62,6 +91,7 @@ export function create(seed, home, away, opts = {}) {
     rand: rng(seed || 1), t: 0, clock: opts.dur || P.DUR, score: [0, 0], pause: 0, over: false, events: [],
     ball: { x: P.W / 2, y: P.L / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: null, shot: null },
     players: [], lastPasser: null, charge: null, switchT: 0, slow: 0, aiOnly: !!opts.aiOnly,
+    hype: [0, 0], vision: null, wind: [0, 0], full: [0, 0], // hype: each team's Super meter, 0..1
     input: { jx: 0, jy: 0, a: null, shootDown: false, sprint: false },
   };
   for (const [team, side] of [[0, home], [1, away]]) {
@@ -84,6 +114,40 @@ export function pickKeeper(side) {
 }
 
 function emit(s, type, d) { s.events.push(Object.assign({ type, t: s.t }, d || {})); }
+
+// ── Supers ──
+function hype(s, team, n) {
+  const was = s.hype[team];
+  s.hype[team] = Math.min(1, was + n);
+  if (was < 1 && s.hype[team] >= 1) emit(s, "hypeReady", { team });
+}
+function endSuper(s, p) { if (p.sup) { p.sup = null; emit(s, "superEnd", { name: p.name, team: p.team }); } }
+export function triggerSuper(s, p) {
+  if (!p || p.gk || s.hype[p.team] < 1 || s.pause > 0) return false;
+  const key = p.ab.superKey;
+  s.hype[p.team] = 0; s.full[p.team] = 0;
+  p.sup = { key, t: SUPER_T[key] };
+  if (key === "stamina") { s.wind[p.team] = SUPER_T.stamina; for (const q of s.players) if (q.team === p.team) q.stam = 1; }
+  if (key === "pace") p.stam = Math.max(p.stam, 0.6);
+  s.slow = Math.max(s.slow, 0.55);
+  emit(s, "super", { team: p.team, name: p.name, key, user: p.ctrl, x: p.x, y: p.y });
+  return true;
+}
+/** The computer spends its meter when the moment suits its players' Supers. */
+function aiSuper(s, team) {
+  const b = s.ball, c = b.owner, gy = goalY(team), og = ownGoalY(team);
+  const outfield = s.players.filter((q) => q.team === team && !q.gk);
+  if (c && c.team === team && !c.gk && Math.abs(gy - c.y) < 30 && c.ab.superKey !== "defence") return triggerSuper(s, c);
+  if (c && c.team !== team && Math.abs(og - c.y) < 20) {
+    const d = outfield.filter((q) => q.ab.superKey === "defence").sort((x, y) => len(x.x - c.x, x.y - c.y) - len(y.x - c.x, y.y - c.y))[0];
+    if (d && len(d.x - c.x, d.y - c.y) < 7) return triggerSuper(s, d);
+  }
+  if (s.full[team] > 6) { // waited long enough: use it on whoever is nearest the ball
+    const n = outfield.sort((x, y) => len(x.x - b.x, x.y - b.y) - len(y.x - b.x, y.y - b.y))[0];
+    return triggerSuper(s, n);
+  }
+  return false;
+}
 export const ctrlP = (s) => s.players.find((p) => p.ctrl);
 function setCtrl(s, p) {
   if (s.aiOnly || !p || p.ctrl) return;
@@ -128,46 +192,57 @@ function kick(s, p, vx, vy, kind, extra) {
   b.vz = kind === "shot" ? 1.5 + s.rand() * 2.5 : kind === "pass" && len(vx, vy) > 17 ? 3 : 0;
   b.shot = kind === "shot" ? { team: p.team, by: p } : null;
   if (kind === "pass") s.lastPasser = p;
+  if (kind === "shot") hype(s, p.team, 0.03);
   emit(s, kind, Object.assign({ team: p.team, name: p.name, user: p.ctrl, x: p.x, y: p.y }, extra || {}));
 }
 
 function pass(s, p, target, lead = 0.4) {
+  const vis = supOn(p, "passing"), mae = p.has("passing");
+  if (vis || mae) lead += 0.18;
   const tx = clamp(target.x + target.vx * lead, 0.6, P.W - 0.6), ty = clamp(target.y + target.vy * lead, 0.6, P.L - 0.6);
   const d = len(tx - p.x, ty - p.y) || 1;
-  const v = clamp(d * 1.1 + 5, P.PASS_MIN, P.PASS_MAX);
-  // Passing decides how far off the line the ball goes.
-  const err = (1 - sk(p.a.pas) * 0.75) * 0.11 * (s.rand() - 0.5) * 2 * (1 + d / 25);
+  const v = clamp(d * 1.1 + 5 + (mae ? 2 : 0) + (vis ? 3 : 0), P.PASS_MIN, P.PASS_MAX + (mae ? 2 : 0) + (vis ? 3 : 0));
+  // Passing decides how far off the line the ball goes: 50 sprays it, 90 is near perfect.
+  const err = vis ? 0 : (1 - sk(p.a.pas) * 0.85) * 0.14 * (mae ? 0.4 : 1) * (s.rand() - 0.5) * 2 * (1 + d / 25);
   const ang = Math.atan2(ty - p.y, tx - p.x) + err;
-  kick(s, p, Math.cos(ang) * v, Math.sin(ang) * v, "pass", { to: target.name });
+  kick(s, p, Math.cos(ang) * v, Math.sin(ang) * v, "pass", { to: target.name, vision: vis, maestro: mae });
+  if (vis) { s.vision = { team: p.team, to: target, t: 1.6 }; target.sup = { key: "pace", t: 1.6, gift: true }; endSuper(s, p); }
 }
 
 function shoot(s, p, aimX, power, errMul = 1) {
-  const gy = goalY(p.team), skill = sk(p.a.sho);
+  const gy = goalY(p.team), skill = sk(p.a.sho), hit = p.has("shooting"), thunder = supOn(p, "shooting");
+  if (hit) errMul *= 0.6;
+  if (thunder) { errMul *= 0.15; power = Math.max(power, 0.86); }
   const ax = clamp(aimX, P.W / 2 - P.GOAL_W / 2 + 0.3, P.W / 2 + P.GOAL_W / 2 - 0.3);
   const dist = len(ax - p.x, gy - p.y);
   const press = Math.min(...opps(s, p).filter((o) => !o.gk).map((o) => len(o.x - p.x, o.y - p.y)));
   const over = power > 0.88 ? (power - 0.88) * 6 : 0;
   const err = (1 - skill * 0.5) * (0.4 + dist / 18) * (1 + over + (press < 1.6 ? 0.5 : 0)) * errMul * (s.rand() - 0.5) * 2.2;
   const tx = ax + err, d = len(tx - p.x, gy - p.y) || 1;
-  const vmax = 23 + skill * 7;
+  const vmax = 21 + skill * 10 + (hit ? 2.5 : 0) + (thunder ? 8 : 0);
   const v = P.SHOT_MIN + (vmax - P.SHOT_MIN) * clamp(power, 0, 1);
-  kick(s, p, ((tx - p.x) / d) * v, ((gy - p.y) / d) * v, "shot", { power });
+  kick(s, p, ((tx - p.x) / d) * v, ((gy - p.y) / d) * v, "shot", { power, thunder, hitman: hit });
+  if (thunder) { s.ball.shot.thunder = true; endSuper(s, p); }
 }
 
+const tackleR = (p) => P.TACKLE_R + (p.has("defence") ? 0.45 : 0) + (supOn(p, "defence") ? 1.2 : 0);
 function tackle(s, p) {
   if (p.tackleCd > 0 || p.stun > 0) return;
-  p.tackleCd = P.TACKLE_CD;
+  p.tackleCd = P.TACKLE_CD * (supOn(p, "defence") ? 0.5 : 1);
   const c = s.ball.owner;
-  if (!c || c.team === p.team || len(c.x - p.x, c.y - p.y) > P.TACKLE_R) { emit(s, "whiff", { user: p.ctrl }); p.stun = 0.25; return; }
+  if (!c || c.team === p.team || len(c.x - p.x, c.y - p.y) > tackleR(p)) { emit(s, "whiff", { user: p.ctrl }); p.stun = 0.25; return; }
   const dirY = c.team === 0 ? -1 : 1, behind = (p.y - c.y) * dirY < -0.2;
   const atk = (c.a.pac + c.a.pas) / 2;
-  const chance = clamp(0.5 + (p.a.def - atk) / 120 + (behind ? -0.18 : 0.06) + (c.gk ? -0.3 : 0), 0.18, 0.82);
+  let chance = clamp(0.5 + (p.a.def - atk) / 100 + (behind ? -0.18 : 0.06) + (c.gk ? -0.3 : 0) + (p.has("defence") ? 0.06 : 0), 0.15, 0.88);
+  if (supOn(c, "pace")) chance *= 0.2; // Burst: tackles bounce off
+  if (supOn(p, "defence")) chance = 0.97; // Lockdown: you win it
   if (s.rand() < chance) {
     const dir = p.team === 0 ? -1 : 1;
     s.ball.owner = null; s.ball.last = p; s.ball.shot = null;
     s.ball.vx = (s.rand() - 0.5) * 6; s.ball.vy = dir * (3 + s.rand() * 3);
-    c.stun = 0.45; c.kickCd = 0.4;
-    emit(s, "tackle", { name: p.name, victim: c.name, user: p.ctrl, victimUser: c.ctrl, x: p.x, y: p.y });
+    c.stun = p.has("defence") || supOn(p, "defence") ? 0.7 : 0.45; c.kickCd = 0.4;
+    hype(s, p.team, 0.12);
+    emit(s, "tackle", { name: p.name, victim: c.name, user: p.ctrl, victimUser: c.ctrl, x: p.x, y: p.y, wall: p.has("defence"), lockdown: supOn(p, "defence") });
   } else { p.stun = P.STUN; emit(s, "missTackle", { name: p.name, user: p.ctrl }); }
 }
 
@@ -186,7 +261,8 @@ function aiThink(s, p) {
     const press = Math.min(...opps(s, p).filter((o) => !o.gk).map((o) => len(o.x - p.x, o.y - p.y)));
     const far = keeper.x < P.W / 2 ? 1 : -1;
     const aim = P.W / 2 + far * (P.GOAL_W / 2 - 0.7 + (1 - D.smart) * 0.8 * (s.rand() - 0.5));
-    const shootRange = 12 + sk(p.a.sho) * 6;
+    const shootRange = 11 + sk(p.a.sho) * 7 + (p.has("shooting") ? 3 : 0) + (supOn(p, "shooting") ? 6 : 0);
+    if (supOn(p, "shooting") && dGoal < shootRange) { p.want = { a: "shoot", x: aim, pow: 0.95 }; return; }
     if (dGoal < shootRange && laneOpen(s, p, aim, gy, 0.9) && s.rand() < 0.5 + D.smart * 0.35) { p.want = { a: "shoot", x: aim, pow: 0.62 + s.rand() * 0.3 }; return; }
     if (dGoal < 8) { p.want = { a: "shoot", x: aim, pow: 0.72 }; return; }
     const prog = (m) => m.y * dirY;
@@ -198,7 +274,7 @@ function aiThink(s, p) {
     const near = opps(s, p).filter((o) => !o.gk).sort((a, c) => len(a.x - p.x, a.y - p.y) - len(c.x - p.x, c.y - p.y))[0];
     let tx = P.W / 2 + (p.x - P.W / 2) * 0.5, ty = gy;
     if (near && len(near.x - p.x, near.y - p.y) < 4.5) tx = p.x + (p.x - near.x) * (1.2 + D.smart) + (s.rand() - 0.5) * 3 * D.smart;
-    p.tx = clamp(tx, 1.2, P.W - 1.2); p.ty = ty; p.run = sk(p.a.pac) > 0.5 && press > 3 ? 1 : 0;
+    p.tx = clamp(tx, 1.2, P.W - 1.2); p.ty = ty; p.run = (sk(p.a.pac) > 0.5 && press > 3) || supOn(p, "pace") ? 1 : 0;
     return;
   }
 
@@ -219,10 +295,12 @@ function aiThink(s, p) {
       p.ty = clamp(c.y - dirY * 9, 4, P.L - 4);
     } else {
       const side = homeX < P.W / 2 ? -1 : 1;
+      const vis = supOn(c, "passing") ? 7 : 0; // Vision: everyone bursts forward
       p.tx = clamp(c.x + side * (7 + D.smart * 2), 2, P.W - 2);
-      p.ty = clamp(c.y + dirY * (8 + D.smart * 4), 3, P.L - 3);
-      if (Math.abs(p.ty - p.y) > 3) p.run = 1;
+      p.ty = clamp(c.y + dirY * (8 + D.smart * 4 + vis), 3, P.L - 3);
+      if (Math.abs(p.ty - p.y) > 3 || vis) p.run = 1;
     }
+    if (back && supOn(c, "passing")) { p.ty = clamp(c.y + dirY * 2, 3, P.L - 3); p.run = 1; }
     return;
   }
   if (theirs) {
@@ -313,6 +391,14 @@ export function step(s, dt) {
   const b = s.ball, inp = s.input;
   let me = ctrlP(s);
 
+  // Supers tick down; the computer spends its meter when the moment suits it.
+  for (const p of s.players) if (p.sup) { p.sup.t -= dt; if (p.sup.t <= 0) endSuper(s, p); }
+  for (const t of [0, 1]) { s.wind[t] = Math.max(0, s.wind[t] - dt); if (s.hype[t] >= 1) s.full[t] += dt; }
+  if (s.vision) { s.vision.t -= dt; if (s.vision.t <= 0) s.vision = null; }
+  if (s.hype[1] >= 1) aiSuper(s, 1);
+  if (s.aiOnly && s.hype[0] >= 1) aiSuper(s, 0);
+  const lock = s.players.filter((q) => supOn(q, "defence"));
+
   // Defending: control jumps to your player nearest the ball.
   if (me && !s.aiOnly && !(b.owner && b.owner.team === 0) && s.switchT <= 0) {
     const cand = s.players.filter((q) => q.team === 0 && !q.gk).sort((x, y) => len(x.x - b.x, x.y - b.y) - len(y.x - b.x, y.y - b.y))[0];
@@ -332,16 +418,20 @@ export function step(s, dt) {
   for (const p of s.players) {
     p.kickCd = Math.max(0, p.kickCd - dt); p.tackleCd = Math.max(0, p.tackleCd - dt);
     if (p.stun > 0) { p.stun -= dt; p.vx *= 0.85; p.vy *= 0.85; p.x += p.vx * dt; p.y += p.vy * dt; continue; }
-    let dvx, dvy, spd = p.speed * (b.owner === p ? P.DRIBBLE_SLOW : 1);
+    let dvx, dvy, spd = p.speed * (b.owner === p && !supOn(p, "pace") ? P.DRIBBLE_SLOW : 1);
     let sprinting = false;
+    if (supOn(p, "pace")) spd *= p.sup.gift ? 1.25 : 1.45;
+    if (s.wind[p.team] > 0) spd *= 1.12;
+    for (const l of lock) if (l.team !== p.team && len(l.x - p.x, l.y - p.y) < 5) spd *= 0.72;
     if (p.ctrl) {
       const m = Math.min(1, len(inp.jx, inp.jy));
       sprinting = inp.sprint && m > 0.2 && p.stam > 0.04;
-      if (sprinting) spd *= P.SPRINT;
+      if (sprinting) spd *= P.SPRINT + (p.has("pace") ? 0.1 : 0);
       dvx = inp.jx * spd; dvy = inp.jy * spd;
       if (m > 0.15) { p.fx = inp.jx / (m || 1); p.fy = inp.jy / (m || 1); }
       const a = inp.a; inp.a = null;
-      if (a === "primary") {
+      if (a === "super") triggerSuper(s, p);
+      else if (a === "primary") {
         if (b.owner === p) { const t = userPassTarget(s, p); if (t) pass(s, p, t); }
         else tackle(s, p);
       } else if (a === "shootStart" && b.owner === p) s.charge = 0;
@@ -357,14 +447,17 @@ export function step(s, dt) {
       if (p.gk) {
         if (p.dive > 0 && b.shot && b.shot.team !== p.team) p.dive -= dt;
         spd = b.shot && b.shot.team !== p.team && p.dive <= 0 ? P.GK_DIVE : 4.6;
-      } else if (p.run && p.stam > 0.25) { sprinting = true; spd *= 1.18; }
+      } else if (p.run && p.stam > 0.25) { sprinting = true; spd *= 1.18 + (p.has("pace") ? 0.08 : 0); }
+      // Lockdown: the computer goes in for the tackle whenever it's close enough.
+      if (supOn(p, "defence") && b.owner && b.owner.team !== p.team && len(b.owner.x - p.x, b.owner.y - p.y) < tackleR(p) && p.tackleCd <= 0) tackle(s, p);
       const dx = p.tx - p.x, dy = p.ty - p.y, d = len(dx, dy);
       const want = d < 0.2 ? 0 : Math.min(spd, d * (p.gk ? 6 : 3));
       dvx = d ? (dx / d) * want : 0; dvy = d ? (dy / d) * want : 0;
       if (p.gk && p.dive > 0) { dvx = 0; dvy = 0; }
       if (d > 0.3) { p.fx = dx / d; p.fy = dy / d; }
     }
-    p.stam = sprinting ? Math.max(0, p.stam - p.drain * dt) : Math.min(1, p.stam + P.STAM_REGEN * dt * (0.7 + sk(p.a.sta) * 0.6));
+    const free = supOn(p, "pace") || s.wind[p.team] > 0; // Burst and Second Wind cost no stamina
+    p.stam = sprinting && !free ? Math.max(0, p.stam - p.drain * dt) : Math.min(1, p.stam + P.STAM_REGEN * dt * (0.6 + sk(p.a.sta) * 0.8) * (p.has("stamina") ? 1.4 : 1));
     p.sprinting = sprinting;
     const acc = p.gk ? P.ACC * 2.2 : P.ACC;
     const ax = dvx - p.vx, ay = dvy - p.vy, al = len(ax, ay), maxA = acc * dt;
@@ -394,12 +487,14 @@ export function step(s, dt) {
     for (const k of s.players) {
       if (!k.gk || k.stun > 0 || !b.shot || b.shot.team === k.team) continue;
       const dline = distLine(k.x, k.y, px0, py0, b.x, b.y);
-      const reach = P.GK_REACH + sk(k.a.def) * 0.45;
+      const thunder = b.shot.thunder;
+      const reach = (P.GK_REACH + sk(k.a.def) * 0.48 + (k.ab.cat ? 0.25 : 0)) * (thunder ? 0.55 : 1);
       if (dline < reach) {
         const sp2 = len(b.vx, b.vy);
-        const hold = sp2 < 19 && s.rand() < 0.6;
-        if (hold) { b.owner = k; b.last = k; b.shot = null; k.hold = 0; emit(s, "save", { name: k.name, team: k.team, held: true }); }
-        else { b.x = px0; b.y = py0; b.vx = (s.rand() - 0.5) * 14; b.vy = -b.vy * 0.35; b.vz = 2; b.last = k; b.shot = null; k.kickCd = 0.3; emit(s, "save", { name: k.name, team: k.team, held: false }); }
+        const hold = !thunder && sp2 < 19 + (k.ab.cat ? 3 : 0) && s.rand() < (k.ab.cat ? 0.75 : 0.6);
+        if (hold) { b.owner = k; b.last = k; b.shot = null; k.hold = 0; emit(s, "save", { name: k.name, team: k.team, held: true, cat: k.ab.cat }); }
+        else { b.x = px0; b.y = py0; b.vx = (s.rand() - 0.5) * 14; b.vy = -b.vy * 0.35; b.vz = 2; b.last = k; b.shot = null; k.kickCd = 0.3; emit(s, "save", { name: k.name, team: k.team, held: false, cat: k.ab.cat, thunder }); }
+        hype(s, k.team, 0.1);
         return;
       }
     }
@@ -417,14 +512,19 @@ export function step(s, dt) {
       if (b.shot && p.gk) continue;
       const d = len(p.x - b.x, p.y - b.y);
       let reach = P.CONTROL_R * (bs > 15 ? 0.7 : 1);
-      if (!p.ctrl && b.last && b.last.team !== p.team) reach *= BRAIN[p.team].intercept * (0.85 + sk(p.a.def) * 0.25);
+      if (!p.ctrl && b.last && b.last.team !== p.team) reach *= BRAIN[p.team].intercept * (0.8 + sk(p.a.def) * 0.35) * (p.has("defence") ? 1.12 : 1);
+      if (s.vision && s.vision.team !== p.team && b.last && b.last.team === s.vision.team) reach *= 0.2; // a Vision pass can't be cut out
       if (d < reach && d < bd) { best = p; bd = d; }
     }
     if (best) {
       const prev = b.last;
       b.owner = best; b.last = best; b.shot = null;
-      if (prev && prev.team !== best.team && bs > 8) emit(s, "intercept", { name: best.name, user: best.ctrl, team: best.team });
-      else emit(s, "control", { name: best.name, user: best.ctrl, team: best.team });
+      if (prev && prev.team !== best.team && bs > 8) { hype(s, best.team, 0.08); emit(s, "intercept", { name: best.name, user: best.ctrl, team: best.team }); }
+      else {
+        if (prev && prev.team === best.team && prev !== best && s.lastPasser === prev) hype(s, best.team, 0.025);
+        emit(s, "control", { name: best.name, user: best.ctrl, team: best.team });
+      }
+      if (s.vision && s.vision.to === best) s.vision = null;
       if (best.team === 0 && !best.gk && !best.ctrl) setCtrl(s, best);
     }
   }
@@ -441,4 +541,7 @@ function goal(s, team) {
   emit(s, "goal", { team, scorer: scorer ? scorer.name : "", scorerId: scorer && scorer.id, own, user: !!(scorer && scorer.team === 0 && !own && scorer.ctrl), assist: assist ? assist.name : null });
   b.owner = null; b.vx = b.vy = 0; b.shot = null; s.lastPasser = null;
   s.pause = P.GOAL_PAUSE; s.slow = 0.9; s.restartTeam = 1 - team;
+  hype(s, 1 - team, 0.2); // conceding fires a team up
+  for (const p of s.players) if (p.sup && p.sup.key !== "stamina") endSuper(s, p);
+  s.vision = null;
 }

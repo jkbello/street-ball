@@ -126,6 +126,22 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 #bSprint { width: 68px; height: 68px; right: 22px; bottom: 116px; background: var(--cyan); color: #082a33; box-shadow: 0 6px 0 var(--cyan-d), 0 12px 24px rgba(0,0,0,.3); }
 .pad.press { box-shadow: 0 2px 0 rgba(0,0,0,.3) !important; }
 .ringc { position: absolute; inset: -9px; border-radius: 50%; pointer-events: none; opacity: 0; }
+/* Super: a meter that fills from good play, then one big move */
+#bSuper { width: 68px; height: 68px; right: 118px; bottom: 104px; background: #1d1450; color: rgba(255,255,255,.55); font-family: "Lilita One"; font-weight: 400; font-size: 12px; line-height: 1; text-align: center; box-shadow: 0 6px 0 #0b0720, 0 12px 24px rgba(0,0,0,.3); --sc: #c8ff2e; overflow: visible; }
+#bSuper .meter { position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; -webkit-mask: radial-gradient(circle, transparent 37px, #000 38px); mask: radial-gradient(circle, transparent 37px, #000 38px); }
+#bSuper small { display: block; font-family: Nunito; font-weight: 900; font-size: 9px; letter-spacing: .1em; opacity: .8; margin-bottom: 2px; }
+#bSuper.ready { background: var(--sc); color: #110b2b; animation: supPulse .7s ease-in-out infinite alternate; }
+@keyframes supPulse { from { box-shadow: 0 6px 0 #0b0720, 0 0 0 0 var(--sc); } to { box-shadow: 0 6px 0 #0b0720, 0 0 28px 8px var(--sc); } }
+.oppsup { position: absolute; left: 50%; transform: translateX(-50%); top: calc(max(8px, env(safe-area-inset-top)) + 64px); padding: 4px 12px; border-radius: 10px; background: rgba(255,84,112,.92); color: #fff; font-weight: 900; font-size: 12px; letter-spacing: .06em; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.oppsup.on { opacity: 1; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .55; } }
+.supban { position: absolute; left: 0; right: 0; top: 42%; transform: translateY(-50%) skewY(-6deg); padding: 10px 0 12px; text-align: center; pointer-events: none; opacity: 0; background: linear-gradient(90deg, transparent, rgba(17,11,43,.92) 15%, rgba(17,11,43,.92) 85%, transparent); }
+.supban b { display: block; font-family: "Lilita One"; font-weight: 400; font-size: 64px; line-height: 1; color: var(--sc, #c8ff2e); -webkit-text-stroke: 2px #110b2b; text-shadow: 0 0 24px var(--sc, #c8ff2e); }
+.supban span { display: block; font-weight: 900; font-size: 14px; letter-spacing: .14em; color: #fff; margin-top: 4px; }
+.supban.on { animation: ban 1.4s cubic-bezier(.2,.9,.3,1) forwards; }
+@keyframes ban { 0% { opacity: 0; transform: translate(-60%, -50%) skewY(-6deg); } 15% { opacity: 1; transform: translate(0, -50%) skewY(-6deg); } 80% { opacity: 1; transform: translate(4%, -50%) skewY(-6deg); } 100% { opacity: 0; transform: translate(60%, -50%) skewY(-6deg); } }
+.trait { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: .04em; color: #110b2b; margin: 0 3px 0 0; vertical-align: middle; }
+.abil { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .ringc.on { opacity: 1; }
 .sheet { position: absolute; inset: 0; display: none; align-items: flex-end; justify-content: center; background: rgba(8,5,24,.7); z-index: 20; }
 .sheet.on { display: flex; }
@@ -174,6 +190,8 @@ input:focus { outline: none; border-color: var(--cyan); }
 #bShoot { width: clamp(76px, calc(var(--u) * 26), 104px); height: clamp(76px, calc(var(--u) * 26), 104px); }
 #bPrim { width: clamp(60px, calc(var(--u) * 20), 80px); height: clamp(60px, calc(var(--u) * 20), 80px); right: clamp(86px, calc(var(--u) * 29), 114px); }
 #bSprint { width: clamp(52px, calc(var(--u) * 17), 70px); height: clamp(52px, calc(var(--u) * 17), 70px); bottom: clamp(88px, calc(var(--u) * 29), 118px); }
+#bSuper { width: clamp(52px, calc(var(--u) * 17), 70px); height: clamp(52px, calc(var(--u) * 17), 70px); right: clamp(90px, calc(var(--u) * 30), 120px); bottom: clamp(80px, calc(var(--u) * 27), 106px); }
+#bSuper .meter { -webkit-mask: radial-gradient(closest-side, transparent 84%, #000 85%); mask: radial-gradient(closest-side, transparent 84%, #000 85%); }
 .pads { width: clamp(170px, calc(var(--u) * 54), 210px); height: clamp(160px, calc(var(--u) * 50), 210px); }
 .stick { width: clamp(108px, calc(var(--u) * 34), 136px); height: clamp(108px, calc(var(--u) * 34), 136px); margin: calc(clamp(108px, calc(var(--u) * 34), 136px) / -2) 0 0 calc(clamp(108px, calc(var(--u) * 34), 136px) / -2); }
 .tutorial { position: absolute; inset: 0; background: rgba(8,5,24,.78); display: none; z-index: 8; }
@@ -270,10 +288,14 @@ input:focus { outline: none; border-color: var(--cyan); }
     <div class="pad" id="bSprint">SPRINT</div>
     <div class="pad" id="bPrim">PASS</div>
     <div class="pad" id="bShoot"><span class="ringc" id="ring"></span>SHOOT</div>
+    <div class="pad" id="bSuper"><span class="meter" id="supMeter"></span><span><small>SUPER</small><span id="supTxt">BURST</span></span></div>
   </div>
+  <div class="oppsup" id="oppSup">THEIR SUPER IS READY</div>
+  <div class="supban" id="supBan"><b id="supBanT">THUNDER</b><span id="supBanS">MUSA</span></div>
   <div class="tutorial" id="tutorial">
     <div class="tip" style="left:24px;bottom:170px"><b>Move</b>Thumb anywhere on the left half, then drag.</div>
     <div class="tip" style="right:236px;bottom:28px;text-align:right"><b>Pass · Shoot</b>Hold SHOOT for power, but not too long. No ball? PASS becomes TACKLE.</div>
+    <div class="tip" style="right:250px;bottom:150px;text-align:right"><b>Super</b>Good play fills the ring. When it glows, tap it: your player's Super depends on their best stat.</div>
     <div class="tip" style="left:50%;transform:translateX(-50%);top:16%;text-align:center;max-width:300px"><b>You're the ring</b>Defending, you jump to whoever is nearest the ball.<br><br><span class="small">Tap to start</span></div>
   </div>
 </section>

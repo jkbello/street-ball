@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { P, ctrlP, create } from "./engine5.js";
+import { P, ctrlP, create, ABIL, abilitiesOf, TRAIT_AT } from "./engine5.js";
 import { buildTeams, startNight, record, simulate, yourTeamOn, NIGHT_MATCHES } from "./night.js";
 import { startMatch, toEngine } from "./scene.js";
 
@@ -86,6 +86,12 @@ const sfx = {
   groan() { noise(1.0, 0.18, 380, 0.7, 0, 220); },
   tackle() { tone("triangle", 220, 90, 0.12, 0.35); noise(0.08, 0.2, 700); },
   save() { tone("sine", 180, 70, 0.12, 0.5); noise(0.12, 0.2, 900); },
+  ready() { tone("triangle", 520, 780, 0.12, 0.22); tone("triangle", 780, 1170, 0.16, 0.22, 0.1); },
+  super(key) {
+    const f = { pace: 330, shooting: 110, passing: 440, defence: 160, stamina: 260 }[key] || 300;
+    tone("sawtooth", f, f * 4, 0.45, 0.2); tone("sine", f / 2, f / 4, 0.6, 0.5); noise(0.9, 0.3, 600, 0.6, 0.05, 3000); noise(1.6, 0.22, 1100, 0.5, 0.35, 1700);
+  },
+  thunder() { tone("sine", 90, 30, 0.35, 1); noise(0.3, 0.5, 900, 0.6, 0, 300); },
 };
 const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (_) {} };
 
@@ -153,6 +159,14 @@ function streetRoster(seedN) {
   return [{ id: "me", name: prog.name || "You", is_me: true, card: me }, ...others];
 }
 
+/** Little coloured tags for a card's traits, and the Super it carries. */
+function abilHtml(c, withSuper = true) {
+  const ab = abilitiesOf(c);
+  const tags = ab.traits.map((k) => `<span class="trait" style="background:${ABIL[k].color}" title="${ABIL[k].tip}">${ABIL[k].trait.toUpperCase()}</span>`).join("");
+  const sup = ABIL[ab.superKey];
+  return `${tags}${ab.onFire ? `<span class="trait" style="background:#ff8a3d">ON FIRE</span>` : ""}${withSuper ? `<span class="small" style="margin-left:2px">Super: <b style="color:${sup.color}">${sup.super}</b></span>` : ""}`;
+}
+const abilDots = (c) => { const ab = abilitiesOf(c); return ab.traits.length ? `<i style="margin-left:auto;display:flex;gap:3px;flex:none">${ab.traits.map((k) => `<i title="${ABIL[k].trait}" style="width:9px;height:9px;border-radius:50%;background:${ABIL[k].color};box-shadow:0 0 6px ${ABIL[k].color}"></i>`).join("")}</i>` : ""; };
 const tierOf = (o) => (o >= 85 ? ["#c8ff2e", "rgba(200,255,46,.45)", "Elite"] : o >= 75 ? ["#ffcc33", "rgba(255,204,51,.4)", "Gold"] : o >= 65 ? ["#b9d0ff", "rgba(185,208,255,.35)", "Silver"] : ["#ff9a52", "rgba(255,154,82,.35)", "Bronze"]);
 function cardHtml(name, c, kit) {
   const [tc, glow, label] = tierOf(c.overall);
@@ -173,6 +187,7 @@ function renderHome() {
       <h2 style="font-size:28px;margin-top:4px">${prog.name ? esc(prog.name) : "New player"}</h2>
       <div class="small" style="margin-top:4px">Level ${L.level} · ${L.into}/${L.need} XP</div>
       <div class="xp"><b style="width:${Math.round((L.into / L.need) * 100)}%"></b></div>
+      <div class="abil">${abilHtml(c)}</div>
       ${c.real ? `<div class="small" style="margin-top:8px">From your real football in Sessions Pro.</div>` : prog.points ? `<button class="btn lime" id="upgrade" style="height:44px;font-size:15px;margin-top:12px">Upgrade · ${prog.points} point${prog.points > 1 ? "s" : ""}</button>` : `<div class="small" style="margin-top:8px">Win matches to earn skill points.</div>`}
     </div>`;
   if ($("upgrade")) $("upgrade").onclick = () => openLevelUp();
@@ -219,7 +234,11 @@ function openLevelUp(fresh) {
   const L = levelOf(prog.xp);
   $("luTitle").textContent = fresh ? `Level ${L.level}!` : "Skill points";
   $("luSub").textContent = `${prog.points} point${prog.points === 1 ? "" : "s"} to spend · each adds +2`;
-  $("skills").innerHTML = SKILLS.map(([k, name, hint]) => `<button class="skill" data-k="${k}" ${prog.skills[k] >= SKILL_CAP ? "disabled" : ""}><div class="grow"><div>${name}</div><div class="small">${hint}</div></div><b>${prog.skills[k]}</b></button>`).join("");
+  $("skills").innerHTML = SKILLS.map(([k, name, hint]) => {
+    const v = prog.skills[k], A = ABIL[k], got = v >= TRAIT_AT;
+    const tr = got ? `<span class="trait" style="background:${A.color}">${A.trait.toUpperCase()}</span>` : `<span class="small">${A.trait} at ${TRAIT_AT}</span>`;
+    return `<button class="skill" data-k="${k}" ${v >= SKILL_CAP ? "disabled" : ""}><div class="grow"><div>${name} ${tr}</div><div class="small">${hint}. ${A.trait}: ${A.tip.toLowerCase()}. Super if it's your best stat: ${A.super}.</div></div><b>${v}</b></button>`;
+  }).join("");
   $("skills").querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => {
     if (prog.points < 1) return;
     const k = b.dataset.k; prog.skills[k] = Math.min(SKILL_CAP, prog.skills[k] + 2); prog.points--; saveProg();
@@ -286,7 +305,7 @@ function startNightFlow() {
 $("lineBack").onclick = () => show("home");
 function teamHtml(t, mine) {
   return `<div class="team ${mine ? "mine" : ""}"><div class="hd"><span class="sw" style="background:${t.color}">${t.label}</span><h3 class="grow" style="font-size:22px">${mine ? "Your team" : `Team ${t.label}`}</h3><span class="d" style="font-size:24px">${t.ovr}</span></div>
-    <ul>${t.players.map((p) => `<li class="${p.is_me ? "me" : ""}"><b>${p.ovr}</b><span>${esc(p.name)}</span></li>`).join("")}</ul></div>`;
+    <ul>${t.players.map((p) => `<li class="${p.is_me ? "me" : ""}"><b>${p.ovr}</b><span>${esc(p.name)}</span>${abilDots(p.card || {})}</li>`).join("")}</ul></div>`;
 }
 function renderLineup() {
   const ts = state.teams;
@@ -404,9 +423,12 @@ function toast(text, sub, ms = 1300, bad = false) {
 
 function onEvent(e) {
   if (e.type === "pass") sfx.kick(1.1);
-  else if (e.type === "shot") sfx.shot();
+  else if (e.type === "shot" && !e.thunder) sfx.shot();
   else if (e.type === "tackle") { sfx.tackle(); if (e.user) { buzz(25); toast("Won it", null, 700); } }
-  else if (e.type === "save") { sfx.save(); if (e.team === 1) toast("Saved", e.name, 900); }
+  else if (e.type === "save") { sfx.save(); if (e.team === 1) toast(e.thunder ? "What a save!" : "Saved", e.name, 900); }
+  else if (e.type === "super") superBanner(e);
+  else if (e.type === "hypeReady") { if (e.team === 0) { sfx.ready(); buzz(20); } }
+  else if (e.type === "shot" && e.thunder) sfx.thunder();
   else if (e.type === "goal") {
     sfx.net();
     if (e.team === 0) { sfx.cheer(); buzz([40, 40, 80]); toast(e.own ? "Own goal!" : "Goal!", e.own ? "" : `${e.scorer}${e.assist ? ` · assist ${e.assist}` : ""}`, 2000); }
@@ -419,6 +441,17 @@ function onEvent(e) {
   }
 }
 
+let banT = null;
+function superBanner(e) {
+  const A = ABIL[e.key], ban = $("supBan");
+  ban.style.setProperty("--sc", A.color);
+  $("supBanT").textContent = A.super.toUpperCase();
+  $("supBanS").textContent = `${e.team === 0 ? "" : "THEM · "}${first(e.name).toUpperCase()} · ${A.sup.toUpperCase()}`;
+  ban.classList.remove("on"); void ban.offsetWidth; ban.classList.add("on");
+  clearTimeout(banT); banT = setTimeout(() => ban.classList.remove("on"), 1450);
+  sfx.super(e.key); buzz(e.team === 0 ? [30, 30, 90] : 50);
+}
+
 function onTick(s) {
   const me = ctrlP(s);
   const sc = `${s.score[0]}-${s.score[1]}`;
@@ -427,6 +460,19 @@ function onTick(s) {
   if (hudCache.cl !== cl) { $("hClock").textContent = cl; hudCache.cl = cl; }
   const st = me ? Math.round(me.stam * 100) : 100;
   if (hudCache.st !== st) { $("stamFill").style.width = `${st}%`; $("stamFill").style.background = st < 25 ? "#ff5470" : "var(--cyan)"; hudCache.st = st; }
+  // Super button: shows your controlled player's Super, fills with the meter, glows when ready.
+  const hy = Math.round(s.hype[0] * 100), skey = me ? me.ab.superKey : "pace", act = me && me.sup ? 1 : 0;
+  const sk = `${hy}|${skey}|${act}`;
+  if (hudCache.sk !== sk) {
+    const A = ABIL[skey], b = $("bSuper");
+    b.style.setProperty("--sc", A.color);
+    $("supTxt").textContent = act ? "ON!" : A.super.toUpperCase();
+    b.classList.toggle("ready", hy >= 100 && !act);
+    $("supMeter").style.background = `conic-gradient(${A.color} ${hy * 3.6}deg, rgba(255,255,255,.12) 0)`;
+    hudCache.sk = sk;
+  }
+  const opp = s.hype[1] >= 1;
+  if (hudCache.opp !== opp) { $("oppSup").classList.toggle("on", opp); hudCache.opp = opp; }
   const lab = me && s.ball.owner === me ? "PASS" : "TACKLE";
   if (hudCache.lab !== lab) { $("bPrim").textContent = lab; hudCache.lab = lab; }
   const ch = s.charge == null ? -1 : Math.min(1, s.charge);
@@ -530,10 +576,11 @@ function pad(id, down, up) {
 }
 pad("bPrim", () => { mt.input.a = "primary"; });
 pad("bShoot", () => { mt.input.a = "shootStart"; mt.input.shootDown = true; }, () => { mt.input.shootDown = false; });
+pad("bSuper", () => { mt.input.a = "super"; });
 pad("bSprint", () => { mt.input.sprint = true; $("bSprint").classList.add("on"); }, () => { mt.input.sprint = false; $("bSprint").classList.remove("on"); });
 ["touchmove", "gesturestart", "dblclick", "contextmenu"].forEach((t) => $("match").addEventListener(t, (e) => e.preventDefault(), { passive: false }));
 
-// Keyboard for testing on a computer: arrows or WASD, J pass/tackle, K shoot (hold), Shift sprint.
+// Keyboard for testing on a computer: arrows or WASD, J pass/tackle, K shoot (hold), L super, Shift sprint.
 const keys = new Set();
 function keyStick() {
   if (!mt) return;
@@ -547,6 +594,7 @@ window.addEventListener("keydown", (e) => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   keys.add(k); keyStick();
   if (k === "j") mt.input.a = "primary";
+  if (k === "l") mt.input.a = "super";
   if (k === "k") { mt.input.a = "shootStart"; mt.input.shootDown = true; }
   if (k === "Shift") mt.input.sprint = true;
 });
