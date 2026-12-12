@@ -174,6 +174,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 #bSuper.ready { background: var(--sc); color: #110b2b; animation: supPulse .7s ease-in-out infinite alternate; }
 @keyframes supPulse { from { box-shadow: 0 6px 0 #0b0720, 0 0 0 0 var(--sc); } to { box-shadow: 0 6px 0 #0b0720, 0 0 28px 8px var(--sc); } }
 .oppsup { position: absolute; left: 50%; transform: translateX(-50%); top: calc(max(8px, env(safe-area-inset-top)) + 64px); padding: 4px 12px; border-radius: 10px; background: rgba(255,84,112,.92); color: #fff; font-weight: 900; font-size: 12px; letter-spacing: .06em; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.kotip { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(8px, env(safe-area-inset-bottom)) + clamp(86px, calc(min(1vh, 1vw) * 30), 116px)); padding: 6px 14px; border-radius: 12px; background: rgba(200,255,46,.95); color: #17200a; font-weight: 900; font-size: 12px; letter-spacing: .06em; pointer-events: none; opacity: 0; transition: opacity .2s; white-space: nowrap; }
+.kotip.on { opacity: 1; }
 .oppsup.on { opacity: 1; animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: .55; } }
 .supban { position: absolute; left: 0; right: 0; top: 42%; transform: translateY(-50%) skewY(-6deg); padding: 10px 0 12px; text-align: center; pointer-events: none; opacity: 0; background: linear-gradient(90deg, transparent, rgba(17,11,43,.92) 15%, rgba(17,11,43,.92) 85%, transparent); }
@@ -353,6 +355,7 @@ input:focus { outline: none; border-color: var(--cyan); }
   <canvas class="radar" id="radar" width="312" height="208"></canvas>
   <div class="comm" id="comm"></div>
   <div class="replaytag" id="replayTag"><b>REPLAY</b></div>
+  <div class="kotip" id="koTip">YOUR KICK-OFF · PASS OR SHOOT TO START</div>
   <div class="oppsup" id="oppSup">THEIR SUPER IS READY</div>
   <div class="supban" id="supBan"><b id="supBanT">THUNDER</b><span id="supBanS">MUSA</span></div>
   <div class="tutorial" id="tutorial">

@@ -240,7 +240,7 @@ function streetRoster(seedN) {
   const me = myCard(), base = me.overall;
   const names = STREET.slice().sort(() => r() - 0.5).slice(0, 20); // three teams of seven
   const others = names.map((n, i) => {
-    const o = Math.max(50, Math.min(92, Math.round(base - 5 + r() * 12)));
+    const o = Math.max(50, Math.min(92, Math.round(base - 7 + r() * 12)));
     const v = () => Math.max(45, Math.min(95, Math.round(o + (r() - 0.5) * 14)));
     return { id: `st-${i}`, name: n, card: { overall: o, pace: v(), shooting: v(), passing: v(), defence: v(), stamina: v(), form: 60 } };
   });
@@ -752,6 +752,8 @@ function onTick(s) {
     $("supMeter").style.background = `conic-gradient(${A.color} ${hy * 3.6}deg, rgba(255,255,255,.12) 0)`;
     hudCache.sk = sk;
   }
+  const ko = s.kickWait && s.kickTeam === 0 && s.pause <= 0;
+  if (hudCache.ko !== ko) { $("koTip").classList.toggle("on", ko); hudCache.ko = ko; }
   const opp = s.hype[1] >= 1;
   if (hudCache.opp !== opp) { $("oppSup").classList.toggle("on", opp); hudCache.opp = opp; }
   const lab2 = me && s.ball.owner === me ? "THROUGH" : "SWITCH";

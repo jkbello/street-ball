@@ -10,7 +10,7 @@ export const P = {
   TACKLE_R: 1.6, TACKLE_CD: 0.8, STUN: 0.55, KICK_CD: 0.28,
   SPRINT: 1.32, STAM_REGEN: 0.16,
   DUR: 90, GOAL_PAUSE: 4.2, DRIBBLE_SLOW: 0.88,
-  GK_LINE: 1.2, GK_REACH: 1.0, GK_DIVE: 9.5, SWITCH_GAP: 0.45,
+  GK_LINE: 1.2, GK_REACH: 0.88, GK_DIVE: 9.5, SWITCH_GAP: 0.45,
 };
 
 // Formation for team 0 as fractions of the pitch (a 2-3-1): two at the back,
@@ -33,10 +33,11 @@ const goalY = (team) => (team === 0 ? 0 : P.L);
 const ownGoalY = (team) => (team === 0 ? P.L : 0);
 const sk = (v) => clamp((v - 50) / 40, 0, 1.1); // 50 → 0, 90 → 1
 
-// How sharp the computer plays. Opponents are a bit sharper than your teammates.
+// How sharp the computer plays. Your teammates are a touch sharper than the opponents,
+// since you only control one player at a time.
 const BRAIN = [
-  { react: 0.17, aggro: 0.62, intercept: 1.25, smart: 0.72 },
-  { react: 0.13, aggro: 0.72, intercept: 1.35, smart: 0.82 },
+  { react: 0.15, aggro: 0.64, intercept: 1.28, smart: 0.78 },
+  { react: 0.17, aggro: 0.6, intercept: 1.2, smart: 0.72 },
 ];
 
 /** A card from Sessions Pro, or a filler player when a team is short. */
@@ -182,6 +183,7 @@ function kickoff(s, team) {
   st.x = P.W / 2; st.y = P.L / 2 + (team === 0 ? 0.7 : -0.7);
   st.fx = 0; st.fy = team === 0 ? -1 : 1;
   s.kickTeam = team; s.passTo = null; s.kickFresh = st; // a computer kick-off taker passes first
+  s.kickWait = true; // nothing moves and the clock waits until the kick-off is taken
   Object.assign(s.ball, { x: P.W / 2, y: P.L / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: st, last: st, shot: null });
   for (const q of s.players) q.ctrl = false;
   if (!s.aiOnly) {
@@ -202,7 +204,7 @@ function laneOpen(s, p, x, y, margin) { return opps(s, p).every((o) => distLine(
 
 function kick(s, p, vx, vy, kind, extra) {
   const b = s.ball;
-  b.owner = null; b.vx = vx; b.vy = vy; b.last = p; p.kickCd = P.KICK_CD; s.kickFresh = null;
+  b.owner = null; b.vx = vx; b.vy = vy; b.last = p; p.kickCd = P.KICK_CD; s.kickFresh = null; s.kickWait = false;
   b.vz = kind === "shot" ? 1.5 + s.rand() * 2.5 : kind === "pass" && len(vx, vy) > 17 ? 3 : 0;
   b.shot = kind === "shot" ? { team: p.team, by: p } : null;
   if (kind === "pass") s.lastPasser = p;
@@ -268,13 +270,14 @@ function switchPlayer(s, me) {
 }
 const tackleR = (p) => P.TACKLE_R + (p.has("defence") ? 0.45 : 0) + (supOn(p, "defence") ? 1.2 : 0);
 function tackle(s, p) {
-  if (p.tackleCd > 0 || p.stun > 0) return;
+  if (p.tackleCd > 0 || p.stun > 0 || s.kickWait) return;
   p.tackleCd = P.TACKLE_CD * (supOn(p, "defence") ? 0.5 : 1);
   const c = s.ball.owner;
   if (!c || c.team === p.team || len(c.x - p.x, c.y - p.y) > tackleR(p)) { emit(s, "whiff", { user: p.ctrl }); p.stun = 0.25; return; }
   const dirY = c.team === 0 ? -1 : 1, behind = (p.y - c.y) * dirY < -0.2;
   const atk = (c.a.pac + c.a.pas) / 2;
   let chance = clamp(0.5 + (p.a.def - atk) / 100 + (behind ? -0.18 : 0.06) + (c.gk ? -0.3 : 0) + (p.has("defence") ? 0.06 : 0), 0.15, 0.88);
+  if (p.ctrl) chance += 0.08; // your own tackles get a small edge
   if (supOn(c, "pace")) chance *= 0.2; // Burst: tackles bounce off
   if (supOn(p, "defence")) chance = 0.97; // Lockdown: you win it
   if (s.rand() < chance) {
@@ -295,6 +298,8 @@ function aiThink(s, p) {
   if (p.gk) return gkThink(s, p, D);
   const outfield = s.players.filter((q) => q.team === p.team && !q.gk);
   const back = p.idx < 2; // the two at the back hold shape
+  // Waiting for the kick-off: the other side stays where it is, outside the circle.
+  if (s.kickWait && p.team !== s.kickTeam) { p.tx = p.x; p.ty = p.y; return; }
   // Kick-off: like real football, the taker plays it to a teammate instead of running at goal.
   if (b.owner === p && s.kickFresh === p) {
     const to = mates(s, p).filter((m) => laneOpen(s, p, m.x, m.y, 1.0)).sort((m1, m2) => len(m1.x - p.x, m1.y - p.y) - len(m2.x - p.x, m2.y - p.y))[0];
@@ -436,7 +441,9 @@ export function step(s, dt) {
   s.t += dt;
   s.slow = Math.max(0, s.slow - dt);
   if (s.pause > 0) { s.pause -= dt; if (s.pause <= 0) kickoff(s, s.restartTeam); return; }
-  s.clock -= dt;
+  // The clock only runs once the kick-off is taken (a pass, a shot, or dribbling out of the circle).
+  if (s.kickWait && s.ball.owner && len(s.ball.x - P.W / 2, s.ball.y - P.L / 2) > 5) s.kickWait = false;
+  if (!s.kickWait) s.clock -= dt;
   if (s.clock <= 0) { s.clock = 0; s.over = true; emit(s, "fulltime", { score: s.score.slice() }); return; }
   s.switchT = Math.max(0, s.switchT - dt);
   if (s.passTo && (s.passTo.t -= dt) <= 0) s.passTo = null;
@@ -462,7 +469,7 @@ export function step(s, dt) {
     if (b.owner !== me) s.charge = null;
     else if (!inp.shootDown || s.charge >= 1.3) {
       const pw = Math.min(1, s.charge);
-      shoot(s, me, userShotAim(s, me), 0.35 + pw * 0.65, 0.9);
+      shoot(s, me, userShotAim(s, me), 0.35 + pw * 0.65, 0.75);
       s.charge = null;
     }
   }
