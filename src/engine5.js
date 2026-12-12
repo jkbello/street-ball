@@ -94,7 +94,7 @@ export function create(seed, home, away, opts = {}) {
     rand: rng(seed || 1), t: 0, clock: opts.dur || P.DUR, score: [0, 0], pause: 0, over: false, events: [],
     ball: { x: P.W / 2, y: P.L / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: null, shot: null },
     players: [], lastPasser: null, charge: null, switchT: 0, slow: 0, aiOnly: !!opts.aiOnly,
-    hype: [0, 0], vision: null, wind: [0, 0], full: [0, 0], passTo: null, grace: 0, kickTeam: 0, // hype: each team's Super meter, 0..1
+    hype: [0, 0], vision: null, wind: [0, 0], full: [0, 0], passTo: null, kickTeam: 0, kickFresh: null, // hype: each team's Super meter, 0..1
     input: { jx: 0, jy: 0, a: null, shootDown: false, sprint: false },
   };
   for (const [team, side] of [[0, home], [1, away]]) {
@@ -169,17 +169,19 @@ function kickoff(s, team) {
     }
     p.vx = p.vy = 0; p.stun = 0; p.kickCd = 0; p.tackleCd = 0.5; p.hold = 0; p.dive = 0;
   }
-  // The defending side stands outside the centre circle and off the middle lane,
-  // so the team kicking off has a straight run at goal through the middle.
+  // The defending side sets up as a compact block that shuts the middle: their striker
+  // stands on the edge of the centre circle right in front of the ball, the middle three
+  // sit narrow behind, and the back two close the central lane to goal.
+  const SHUT = { [ST]: [0.5, 0.5, 5.6], 3: [0.5, 0.5, 9], 2: [0.36, 0.5, 8], 4: [0.64, 0.5, 8], 0: [0.42, 0.5, 15], 1: [0.58, 0.5, 15] };
   for (const p of s.players) if (p.team !== team && !p.gk) {
-    const dx = p.x - P.W / 2;
-    if (Math.abs(dx) < 4.5) p.x = P.W / 2 + (dx >= 0 ? 1 : -1) * (4.5 + Math.abs(dx) * 0.6);
-    p.y = p.team === 0 ? Math.max(p.y, P.L / 2 + 5.5) : Math.min(p.y, P.L / 2 - 5.5);
+    const [fx, , dy] = SHUT[p.idx];
+    p.x = (p.team === 0 ? fx : 1 - fx) * P.W;
+    p.y = P.L / 2 + (p.team === 0 ? dy : -dy);
   }
   const st = s.players.find((p) => p.team === team && p.idx === ST);
   st.x = P.W / 2; st.y = P.L / 2 + (team === 0 ? 0.7 : -0.7);
   st.fx = 0; st.fy = team === 0 ? -1 : 1;
-  s.grace = 1.4; s.kickTeam = team; s.passTo = null;
+  s.kickTeam = team; s.passTo = null; s.kickFresh = st; // a computer kick-off taker passes first
   Object.assign(s.ball, { x: P.W / 2, y: P.L / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: st, last: st, shot: null });
   for (const q of s.players) q.ctrl = false;
   if (!s.aiOnly) {
@@ -200,7 +202,7 @@ function laneOpen(s, p, x, y, margin) { return opps(s, p).every((o) => distLine(
 
 function kick(s, p, vx, vy, kind, extra) {
   const b = s.ball;
-  b.owner = null; b.vx = vx; b.vy = vy; b.last = p; p.kickCd = P.KICK_CD;
+  b.owner = null; b.vx = vx; b.vy = vy; b.last = p; p.kickCd = P.KICK_CD; s.kickFresh = null;
   b.vz = kind === "shot" ? 1.5 + s.rand() * 2.5 : kind === "pass" && len(vx, vy) > 17 ? 3 : 0;
   b.shot = kind === "shot" ? { team: p.team, by: p } : null;
   if (kind === "pass") s.lastPasser = p;
@@ -293,12 +295,10 @@ function aiThink(s, p) {
   if (p.gk) return gkThink(s, p, D);
   const outfield = s.players.filter((q) => q.team === p.team && !q.gk);
   const back = p.idx < 2; // the two at the back hold shape
-  // Just after kick-off the defending side holds its shape instead of rushing the ball.
-  if (s.grace > 0 && p.team !== s.kickTeam) {
-    const hx = (p.team === 0 ? FORM[p.idx][0] : 1 - FORM[p.idx][0]) * P.W;
-    p.tx = Math.abs(hx - P.W / 2) < 4.5 ? P.W / 2 + Math.sign(hx - P.W / 2 || 1) * 5 : hx;
-    p.ty = p.team === 0 ? Math.max(p.y, P.L / 2 + 5) : Math.min(p.y, P.L / 2 - 5);
-    return;
+  // Kick-off: like real football, the taker plays it to a teammate instead of running at goal.
+  if (b.owner === p && s.kickFresh === p) {
+    const to = mates(s, p).filter((m) => laneOpen(s, p, m.x, m.y, 1.0)).sort((m1, m2) => len(m1.x - p.x, m1.y - p.y) - len(m2.x - p.x, m2.y - p.y))[0];
+    if (to) { p.want = { a: "pass", to }; return; }
   }
 
   if (b.owner === p) {
@@ -358,6 +358,11 @@ function aiThink(s, p) {
       const dx = P.W / 2 - c.x, dy = og - c.y, dd = len(dx, dy) || 1;
       p.tx = c.x + (dx / dd) * 1.1; p.ty = c.y + (dy / dd) * 1.1; p.run = 1;
       if (len(c.x - p.x, c.y - p.y) < P.TACKLE_R * 0.95 && p.tackleCd <= 0 && s.rand() < D.aggro * (0.6 + sk(p.a.def) * 0.5)) p.want = { a: "tackle" };
+    } else if (back && p === outfield.filter((q) => q.idx < 2 && !q.ctrl).sort((q1, q2) => Math.abs(q1.x - c.x) - Math.abs(q2.x - c.x))[0]) {
+      // The centre-back nearest the ball's line covers the middle: goal-side, between ball and goal.
+      const dx = P.W / 2 - c.x, dy = og - c.y, dd = len(dx, dy) || 1;
+      const k = clamp(dd * 0.45, 3, 12);
+      p.tx = c.x + (dx / dd) * k; p.ty = c.y + (dy / dd) * k; p.run = dd < 22 ? 1 : 0;
     } else {
       // Mark the most dangerous attacker you are nearest to, staying goal-side.
       const atk = s.players.filter((q) => q.team !== p.team && !q.gk && q !== c).sort((a, q) => len(a.x - P.W / 2, a.y - og) - len(q.x - P.W / 2, q.y - og));
@@ -434,7 +439,6 @@ export function step(s, dt) {
   s.clock -= dt;
   if (s.clock <= 0) { s.clock = 0; s.over = true; emit(s, "fulltime", { score: s.score.slice() }); return; }
   s.switchT = Math.max(0, s.switchT - dt);
-  s.grace = Math.max(0, s.grace - dt);
   if (s.passTo && (s.passTo.t -= dt) <= 0) s.passTo = null;
   const b = s.ball, inp = s.input;
   let me = ctrlP(s);
