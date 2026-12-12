@@ -1,7 +1,24 @@
 import { createClient } from "@supabase/supabase-js";
 import { P, ctrlP, create, ABIL, abilitiesOf, TRAIT_AT, SIDE } from "./engine5.js";
 import { draftPool, startNight, record, simulate, yourTeamOn, NIGHT_MATCHES, TEAM_COLORS } from "./night.js";
-import { startMatch, toEngine } from "./scene.js";
+// The match itself (Phaser and the pitch) is a separate file, fetched in the background
+// once the home screen is up, so the first load on a slow connection stays small.
+/* global GAME_V */
+let matchLib = null;
+function loadMatch() {
+  if (window.SGMatch) return Promise.resolve(window.SGMatch);
+  if (matchLib) return matchLib;
+  matchLib = new Promise((res, rej) => {
+    const sc = document.createElement("script");
+    sc.src = `game.js?v=${GAME_V}`; sc.async = true;
+    sc.onload = () => (window.SGMatch ? res(window.SGMatch) : rej(new Error("no match")));
+    sc.onerror = () => { matchLib = null; sc.remove(); rej(new Error("load")); };
+    document.head.appendChild(sc);
+  });
+  return matchLib;
+}
+/** Joystick and keys are read on the screen; the engine wants them on its own axes. */
+const toEngine = (sx, sy) => ({ jx: sy, jy: -sx });
 
 const SUPABASE_URL = "https://jstpnamvgeeacxncyuic.supabase.co";
 const SUPABASE_KEY = "sb_publishable_JRMG_gg0CsudrGN5WIJjiQ_gMHjm8Ba";
@@ -130,6 +147,7 @@ async function loadRoster() {
   const { data } = await db().rpc("sb_session_cards", { _s: state.sessionId });
   state.roster = (data || []).map((r) => ({ id: r.user_id, name: first(r.name), is_me: r.is_me, card: r.card || { overall: 60 } }));
   loadBoard($("homeBoard"));
+  loadChallenges();
 }
 async function loadBoard(el) {
   if (!db() || !state.user || !state.sessionId) { el.innerHTML = ""; return; }
@@ -140,6 +158,63 @@ async function loadBoard(el) {
     ? rows.slice(0, 8).map((r, i) => `<div class="brow ${r.is_me ? "me" : ""}"><span class="rk">${i + 1}</span><span class="grow">${esc(r.name)}${r.crown ? " ♛" : ""}</span><b>${r.score} pts</b></div>`).join("")
     : `<p class="small">Nobody from this session has played this week. Be the first.</p>`;
 }
+
+// ── challenges: play a session-mate's team; they see the result next time they open Games ──
+async function loadChallenges() {
+  const card = $("chalCard");
+  if (!db() || !state.user || !state.sessionId || state.roster.length < 2) { card.style.display = "none"; return; }
+  card.style.display = "block";
+  const { data } = await db().rpc("sb_my_challenges", { _s: state.sessionId });
+  const list = data || [];
+  const mates = state.roster.filter((r) => !r.is_me);
+  const rows = list.slice(0, 6).map((c) => {
+    const mine = c.incoming ? c.ga : c.gf, theirs = c.incoming ? c.gf : c.ga;
+    const who = esc(first(c.incoming ? c.from_name : c.to_name));
+    const res = mine > theirs ? "won" : mine < theirs ? "lost" : "drew";
+    const txt = c.incoming ? `${who} played your team. You ${res} ${mine}-${theirs}` : `You played ${who}'s team. You ${res} ${mine}-${theirs}`;
+    const btn = c.incoming && mine <= theirs ? `<button class="btn lime" data-rev="${c.id}" data-to="${c.from_id}">Revenge</button>` : "";
+    return `<div class="chal ${c.incoming && !c.seen ? "new" : ""}"><div class="grow" style="font-weight:800;font-size:14px">${txt}</div>${btn}</div>`;
+  }).join("");
+  $("chals").innerHTML = `${rows || `<p class="small">Pick a session-mate and play their team. They'll see the result here next time they open Games.</p>`}
+    <div class="eyebrow" style="margin-top:12px">Challenge a session-mate</div>
+    <div class="chips" style="margin-top:8px">${mates.slice(0, 24).map((m) => `<button class="chip" data-ch="${m.id}">${esc(first(m.name))} · ${m.card?.overall ?? 60}</button>`).join("")}</div>`;
+  $("chals").querySelectorAll("[data-ch]").forEach((b) => (b.onclick = () => startChallenge(b.dataset.ch, null)));
+  $("chals").querySelectorAll("[data-rev]").forEach((b) => (b.onclick = () => startChallenge(b.dataset.to, b.dataset.rev)));
+  for (const c of list) if (c.incoming && !c.seen) db().rpc("sb_challenge_seen", { _id: c.id }).then(() => {}, () => {});
+}
+function startChallenge(toId, replyId) {
+  audio();
+  if (!prog.name) return openCreate();
+  const roster = state.roster.map((r) => (r.is_me ? { ...r, name: prog.name || r.name } : r));
+  const mate = roster.find((r) => r.id === toId); if (!mate) return;
+  const { me, pool } = draftPool(roster, (Date.now() & 0xffff) || 7);
+  const meP = me || { id: "me", name: prog.name, is_me: true, card: myCard(), ovr: myCard().overall };
+  const mateP = pool.find((p) => p.id === toId) || { ...mate, ovr: mate.card?.overall ?? 60 };
+  // You and your session-mate captain the two teams and pick in turn from everyone else.
+  const rest = pool.filter((p) => p !== mateP).sort((x, y) => (y.ovr + Math.random() * 6) - (x.ovr + Math.random() * 6));
+  const A = [meP], B = [mateP];
+  for (const p of rest) { if (A.length >= SIDE && B.length >= SIDE) break; (A.length <= B.length ? A : B).push(p); }
+  const ovr = (t) => Math.round(t.reduce((s2, p) => s2 + (p.ovr ?? 60), 0) / t.length);
+  const away = KITS.find((k) => k !== prog.kit);
+  state.teams = [{ id: 0, label: "YOU", color: prog.kit, players: A, ovr: ovr(A) }, { id: 1, label: first(mate.name).toUpperCase().slice(0, 8), color: away, players: B, ovr: ovr(B) }];
+  state.challenge = { to: toId, name: first(mate.name), reply: replyId };
+  state.night = startNight(state.teams);
+  goFull();
+  turnPrompt(playMatch);
+}
+function challengeDone(gf, ga, xp) {
+  const c = state.challenge; state.challenge = null;
+  addXp(xp);
+  const res = gf > ga ? `You beat ${c.name}'s team ${gf}-${ga}` : gf < ga ? `${c.name}'s team beat you ${ga}-${gf}` : `${gf}-${ga} with ${c.name}'s team`;
+  $("cdTitle").textContent = res;
+  $("cdEye").textContent = `Challenge · +${xp} XP`;
+  $("cdSub").textContent = `${c.name} will see it next time they open Sessions Games. Tell them now so they can take their revenge.`;
+  const text = gf > ga ? `I just beat your team ${gf}-${ga} on Sessions Games 😂 Revenge? https://games.sessionspro.app/` : gf < ga ? `Your team beat me ${ga}-${gf} on Sessions Games. Rematch is coming. https://games.sessionspro.app/` : `${gf}-${ga} against your team on Sessions Games. Beat that: https://games.sessionspro.app/`;
+  $("cdShare").onclick = () => { location.href = `https://wa.me/?text=${encodeURIComponent(text)}`; };
+  leaveFull(); show("home"); renderHome(); openSheet("chalDone");
+  db() && db().rpc("sb_challenge_post", { _s: state.sessionId, _to: c.to, _gf: gf, _ga: ga, _reply: c.reply || null }).then(() => loadChallenges(), () => {});
+}
+$("cdHome").onclick = () => closeSheet("chalDone");
 
 // ── your player (kept on this phone; no account needed) ──
 const KITS = ["#c8ff2e", "#36e3ff", "#ff5470", "#ffcc33", "#b46bff", "#ff8a3d", "#ffffff"];
@@ -204,6 +279,7 @@ function renderHome() {
       ${c.real ? `<div class="small" style="margin-top:8px">From your real football in Sessions Pro.</div>` : prog.points ? `<button class="btn lime" id="upgrade" style="height:44px;font-size:15px;margin-top:12px">Upgrade · ${prog.points} point${prog.points > 1 ? "s" : ""}</button>` : `<div class="small" style="margin-top:8px">Win matches to earn skill points.</div>`}
     </div>`;
   if ($("upgrade")) $("upgrade").onclick = () => openLevelUp();
+  renderMissions();
   $("stN").textContent = prog.nights; $("stW").textContent = prog.wins; $("stG").textContent = prog.goals; $("stS").textContent = prog.bestStreak;
 
   const a = $("acct");
@@ -507,9 +583,73 @@ function turnPrompt(go) {
   $("turnGo").onclick = start;
 }
 
+// ── commentary: short lines in English, Pidgin and Hausa ──
+const SAY = {
+  goal: ["Na goal o!", "Ball don enter net!", "Ga shi nan! GOAL!", "Who send you?! What a finish!", "E don cast!", "Madalla! Clean finish."],
+  conceded: ["Wayyo! They don score.", "Haba defence!", "Kai! Na wa o.", "They don punish us."],
+  own: ["Own goal! Who do this one?", "Haba! Into his own net!"],
+  theirSave: ["Kai! What a save!", "Keeper say no!", "Haba keeper! Shift!"],
+  ourSave: ["Our keeper na wall!", "Madalla keeper!", "Keeper don collect am!"],
+  tackle: ["Chop am!", "Comot for road!", "Clean tackle!", "Collect am!"],
+  start: ["Oya, make we play!", "Kick off! Winner stays on."],
+  win: ["Winner stays on!", "Una still dey pitch!"], lose: ["Comot! Next team!", "Off you go. Next!"], draw: ["Level! E no easy.", "Draw. Who go comot?"],
+  theirSuper: ["Watch out! Them don activate!", "Kai! Their Super is on!"],
+  super: { pace: "Oya run am!", shooting: "This one go burst net!", passing: "Eye don open!", defence: "Nobody dey pass here!", stamina: "Fresh legs! Oya!" },
+};
+let commT = null, commAt = 0;
+function say(kind, force) {
+  const now = performance.now();
+  if (!force && now - commAt < 1400) return;
+  const L = SAY[kind]; if (!L) return;
+  const line = Array.isArray(L) ? L[Math.floor(Math.random() * L.length)] : L;
+  commAt = now; $("comm").textContent = line; $("comm").classList.add("on");
+  clearTimeout(commT); commT = setTimeout(() => $("comm").classList.remove("on"), 2200);
+}
+
+// ── daily missions (kept on this phone; three new ones every day) ──
+const MISSIONS = {
+  goals: { need: 2, txt: "Score 2 goals" }, wins: { need: 2, txt: "Win 2 matches" }, supers: { need: 2, txt: "Use your Super twice" },
+  tackles: { need: 5, txt: "Win 5 tackles" }, passes: { need: 20, txt: "Play 20 passes" }, throughs: { need: 3, txt: "Play 3 through balls" },
+  clean: { need: 1, txt: "Win without conceding" }, streak: { need: 3, txt: "Win 3 in a row" },
+};
+const MISSION_XP = 40;
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function missions() {
+  let m = store.get("missions", null);
+  if (!m || m.day !== today()) {
+    let a = [...today()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const r = () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const keys = Object.keys(MISSIONS).sort(() => r() - 0.5).slice(0, 3);
+    m = { day: today(), list: keys.map((k) => ({ k, have: 0, done: false })) };
+    store.set("missions", m);
+  }
+  return m;
+}
+/** Count progress; a finished mission pays its XP at once. */
+function bump(k, n = 1, setTo) {
+  const m = missions();
+  for (const x of m.list) {
+    if (x.k !== k || x.done) continue;
+    x.have = setTo != null ? Math.max(x.have, setTo) : x.have + n;
+    if (x.have >= MISSIONS[k].need) { x.have = MISSIONS[k].need; x.done = true; addXp(MISSION_XP); setTimeout(() => toast("Mission done", `${MISSIONS[k].txt} · +${MISSION_XP} XP`, 1600), 300); tone("triangle", 660, 1320, 0.25, 0.2); }
+  }
+  store.set("missions", m);
+}
+function renderMissions() {
+  const m = missions();
+  $("missions").innerHTML = m.list.map((x) => { const M = MISSIONS[x.k]; return `<div class="ms ${x.done ? "done" : ""}"><div class="row"><span class="grow">${x.done ? "✓ " : ""}${M.txt}</span><span class="small">${x.have}/${M.need} · +${MISSION_XP} XP</span></div><div class="xp"><b style="width:${Math.round((x.have / M.need) * 100)}%"></b></div></div>`; }).join("");
+  const h = 24 - new Date().getHours();
+  $("msReset").textContent = `New ones in ${h}h`;
+}
+
 // ── a match ──
 let view = null, mt = null, hudCache = {}, toastT = null;
-function playMatch() {
+async function playMatch() {
+  let lib;
+  try { lib = await loadMatch(); } catch (_) {
+    toast("No connection", "Couldn't load the match. Check your data and try again.", 2600, true);
+    return show("lineup");
+  }
   const n = state.night, T = n.teams;
   const opp = n.pitch[0] === 0 ? n.pitch[1] : n.pitch[0];
   const home = T[0], away = T[opp];
@@ -521,9 +661,9 @@ function playMatch() {
   show("match");
   layoutMatch();
   audio();
-  view = startMatch($("stage"), mt, { homeColor: home.color, awayColor: away.color, onEvent, onTick, onReplay: (on) => $("replayTag").classList.toggle("on", on) });
+  view = lib.startMatch($("stage"), mt, { homeColor: home.color, awayColor: away.color, onEvent, onTick, onReplay: (on) => $("replayTag").classList.toggle("on", on), lite: store.get("lite", false), onLite: () => store.set("lite", true) });
   state.colors = [home.color, away.color];
-  sfx.whistle(false); crowdOn();
+  sfx.whistle(false); crowdOn(); setTimeout(() => say("start", true), 300);
   if (!store.get("tutorialDone", false)) {
     $("tutorial").classList.add("on");
     setTimeout(() => view && view.pause(), 60);
@@ -539,6 +679,11 @@ function toast(text, sub, ms = 1300, bad = false) {
 }
 
 function onEvent(e) {
+  if (e.type === "pass" && e.user) { bump("passes"); if (e.through) bump("throughs"); }
+  if (e.type === "tackle" && e.user) { bump("tackles"); say("tackle"); }
+  if (e.type === "super") { if (e.team === 0) { bump("supers"); say("super", true); $("comm").textContent = SAY.super[e.key]; } else say("theirSuper", true); }
+  if (e.type === "save") say(e.team === 0 ? "ourSave" : "theirSave");
+  if (e.type === "goal") say(e.own ? "own" : e.team === 0 ? "goal" : "conceded", true);
   if (e.type === "pass") sfx.kick(1.1);
   else if (e.type === "shot" && !e.thunder) sfx.shot();
   else if (e.type === "tackle") { sfx.tackle(); if (e.user) { buzz(25); toast("Won it", null, 700); } }
@@ -552,7 +697,7 @@ function onEvent(e) {
     else { sfx.groan(); buzz(60); toast("Conceded", e.own ? "Own goal" : e.scorer, 1600, true); }
     setTimeout(() => sfx.whistle(false), 1900);
   } else if (e.type === "fulltime") {
-    sfx.whistle(true);
+    sfx.whistle(true); say(mt.score[0] > mt.score[1] ? "win" : mt.score[0] < mt.score[1] ? "lose" : "draw", true);
     toast("Full time", `${mt.score[0]}-${mt.score[1]}`, 1600);
     setTimeout(endMatch, 1700);
   }
@@ -611,7 +756,7 @@ function onTick(s) {
   if (hudCache.opp !== opp) { $("oppSup").classList.toggle("on", opp); hudCache.opp = opp; }
   const lab2 = me && s.ball.owner === me ? "THROUGH" : "SWITCH";
   if (hudCache.lab2 !== lab2) { $("bThru").textContent = lab2; hudCache.lab2 = lab2; }
-  drawRadar(s);
+  if (!s.lite || (hudCache.rf = (hudCache.rf || 0) + 1) % 3 === 0) drawRadar(s);
   const lab = me && s.ball.owner === me ? "PASS" : "TACKLE";
   if (hudCache.lab !== lab) { $("bPrim").textContent = lab; hudCache.lab = lab; }
   const ch = s.charge == null ? -1 : Math.min(1, s.charge);
@@ -636,10 +781,14 @@ async function endMatch() {
   n.xp = (n.xp || 0) + xp;
   if (pts === 3) prog.wins++;
   prog.goals += userGoals; saveProg();
+  if (userGoals) bump("goals", userGoals);
+  if (pts === 3) { bump("wins"); if (s.score[1] === 0) bump("clean"); }
+  bump("streak", 0, n.streak);
   mt = null;
+  if (state.challenge) return challengeDone(s.score[0], s.score[1], xp);
   renderBetween(res, true, { sub: `+${xp} XP${userGoals ? ` · you scored ${userGoals}` : ""}` });
   if (db() && state.user && state.sessionId && state.linked) {
-    try { await db().rpc("sb_submit", { _s: state.sessionId, _mode: "match", _score: pts, _duration: P.DUR, _meta: { gf: s.score[0], ga: s.score[1], goals: userGoals, game: "football5" } }); } catch (_) {}
+    try { await db().rpc("sb_submit", { _s: state.sessionId, _mode: "match", _score: pts, _duration: P.DUR, _meta: { gf: s.score[0], ga: s.score[1], goals: userGoals, game: "football7" } }); } catch (_) {}
   }
 }
 
@@ -649,6 +798,7 @@ function endNight() {
   $("noPts").textContent = `${n.yourPoints} pts`;
   $("noLine").textContent = won >= 4 ? "You ran the pitch tonight" : won >= 2 ? "Solid night" : "Tough night. Go again";
   $("noW").textContent = won; $("noG").textContent = n.yourGoals; $("noS").textContent = n.bestStreak;
+  state.lastNight = { pts: n.yourPoints, won, goals: n.yourGoals, streak: n.bestStreak, line: $("noLine").textContent, note: state.draftNote ? state.draftNote.split(".")[0] : "" };
   if (n.yourPlayed > 0) {
     const bonus = 30;
     const before = levelOf(prog.xp);
@@ -665,11 +815,51 @@ function endNight() {
   show("nightover");
 }
 $("again").onclick = () => $("goFootball").onclick();
+
+// ── share your night: a picture card for WhatsApp status and groups ──
+async function nightCard() {
+  const n = state.lastNight; if (!n) return null;
+  try { await document.fonts.ready; } catch (_) {}
+  const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d");
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#2a1d6b"); bg.addColorStop(1, "#0d0826"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = "rgba(200,255,46,.08)"; for (let i = 0; i < 12; i++) g.fillRect(i * 96, 0, 48, H);
+  const T = (txt, x, y, size, color = "#fff", font = "Lilita One", align = "left", weight = "") => { g.font = `${weight} ${size}px "${font}", sans-serif`; g.fillStyle = color; g.textAlign = align; g.fillText(txt, x, y); };
+  T("SESSIONS", 80, 150, 72); T("GAMES", 80, 228, 72, "#c8ff2e");
+  T(n.line, 80, 380, 58);
+  T(`${n.pts} pts`, 80, 560, 190, "#c8ff2e");
+  if (n.note) T(n.note, 80, 640, 34, "rgba(255,255,255,.75)", "Nunito", "left", "900");
+  const box = (x, label, val) => { g.fillStyle = "rgba(255,255,255,.08)"; g.beginPath(); g.roundRect(x, 700, 290, 200, 30); g.fill(); T(String(val), x + 145, 820, 110, "#fff", "Lilita One", "center"); T(label, x + 145, 872, 30, "rgba(255,255,255,.7)", "Nunito", "center", "900"); };
+  box(80, "WON", n.won); box(395, "GOALS", n.goals); box(710, "BEST RUN", n.streak);
+  const c = myCard(), ab = abilitiesOf(c);
+  g.fillStyle = prog.kit; g.beginPath(); g.roundRect(80, 960, 920, 170, 34); g.fill();
+  T(String(c.overall), 130, 1075, 96, "#110b2b");
+  T(prog.name || "Player", 300, 1040, 56, "#110b2b");
+  T(ab.traits.map((k) => ABIL[k].trait.toUpperCase()).join(" · ") || `SUPER: ${ABIL[ab.superKey].super.toUpperCase()}`, 300, 1095, 32, "#110b2b", "Nunito", "left", "900");
+  T("Can you beat that? Play free:", W / 2, 1230, 36, "rgba(255,255,255,.8)", "Nunito", "center", "800");
+  T("games.sessionspro.app", W / 2, 1290, 56, "#c8ff2e", "Lilita One", "center");
+  return new Promise((res) => cv.toBlob(res, "image/png"));
+}
+$("shareNight").onclick = async () => {
+  const n = state.lastNight || {};
+  const text = `${n.line || "My night"}: ${n.pts ?? 0} pts, ${n.won ?? 0} wins, ${n.goals ?? 0} goals on Sessions Games. Can you beat that? https://games.sessionspro.app/`;
+  try {
+    const blob = await nightCard();
+    const file = blob && new File([blob], "sessions-games-night.png", { type: "image/png" });
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+    if (blob) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "sessions-games-night.png"; a.click(); }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  location.href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+};
 $("toHome").onclick = () => { leaveFull(); show("home"); renderHome(); if (state.user) loadBoard($("homeBoard")); };
 
 $("pauseBtn").onclick = () => { if (view) { view.pause(); openSheet("paused"); } };
 $("resume").onclick = () => { closeSheet("paused"); view && view.resume(); };
-$("quit").onclick = () => { closeSheet("paused"); crowdOff(); view && view.destroy(); view = null; mt = null; state.night.over = true; endNight(); };
+$("quit").onclick = () => {
+  closeSheet("paused"); crowdOff(); view && view.destroy(); view = null; mt = null;
+  if (state.challenge) { state.challenge = null; leaveFull(); show("home"); renderHome(); return; }
+  state.night.over = true; endNight();
+};
 document.addEventListener("visibilitychange", () => { if (document.hidden && view) { view.pause(); openSheet("paused"); } });
 
 // ── controls ──
@@ -749,3 +939,5 @@ window.addEventListener("keyup", (e) => {
 
 renderHome();
 loadUser();
+// Fetch the match in the background while they look at the home screen.
+(window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => loadMatch().catch(() => {}));

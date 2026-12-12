@@ -12,7 +12,7 @@ Fast 7-a-side street football anyone can play: create a player, earn XP, level u
 ```
 cd src
 npm i phaser@3 @supabase/supabase-js esbuild @fontsource/lilita-one @fontsource/nunito
-python3 build.py        # writes ../index.html, one self-contained page
+python3 build.py        # writes ../index.html (app) and ../game.js (the match, loaded in the background)
 node sim5.mjs           # balance check for the match engine
 ```
 

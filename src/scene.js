@@ -2,7 +2,7 @@
 // you always attack to the right. The engine works top-down (your team attacks
 // toward y = 0), so every position is turned a quarter before it is drawn:
 //   screen x = (pitch length - y), screen y = x.
-import Phaser from "phaser";
+import Phaser from "./phaser-lite.js";
 import { P, step, ctrlP, ABIL } from "./engine5.js";
 
 const PX = 30; // pixels per metre
@@ -12,7 +12,9 @@ const SX = (y) => (P.L - y) * PX;
 const SY = (x) => x * PX;
 
 export function startMatch(parent, s, opts) {
-  const { homeColor, awayColor, onEvent, onTick, onReplay } = opts;
+  const { homeColor, awayColor, onEvent, onTick, onReplay, onLite } = opts;
+  // Lite mode for slower phones: no trails, particles or trait glows, and normal resolution.
+  let lite = !!opts.lite;
 
   class MatchScene extends Phaser.Scene {
     constructor() { super("match"); }
@@ -139,6 +141,11 @@ export function startMatch(parent, s, opts) {
     }
 
     update(_t, dms) {
+      // Watch the frame rate for the first few seconds; below about 40 fps, switch to lite.
+      if (!lite && !this.fpsDone) {
+        this.fpsT = (this.fpsT || 0) + dms; this.fpsN = (this.fpsN || 0) + 1;
+        if (this.fpsT > 4000) { this.fpsDone = true; if (this.fpsT / this.fpsN > 25) goLite(); }
+      }
       const dt0 = Math.min(0.05, dms / 1000);
       const dt = s.slow > 0 ? dt0 * 0.35 : dt0;
       this.acc += dt;
@@ -210,11 +217,11 @@ export function startMatch(parent, s, opts) {
         if (sup || wind) {
           const c = hex(ABIL[sup ? sup.key : "stamina"].color);
           sp.aura.setVisible(true).setTint(c).setPosition(x, y).setScale((sup ? 1.35 : 0.95) + Math.sin(s.t * 14) * 0.12).setAlpha(sup ? 0.95 : 0.55);
-          if (sup && sup.key === "pace" && v > 2 && this.ghostT <= 0) {
+          if (!lite && sup && sup.key === "pace" && v > 2 && this.ghostT <= 0) {
             const gh = this.add.image(x, y, sp.body.texture.key).setRotation(sp.body.rotation).setTint(c).setAlpha(0.55).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
             this.tweens.add({ targets: gh, alpha: 0, scale: 0.8, duration: 260, onComplete: () => gh.destroy() });
           }
-        } else if (sp.tc != null) {
+        } else if (sp.tc != null && !lite) {
           sp.aura.setVisible(true).setTint(sp.tc).setPosition(x, y).setScale(0.78 + Math.sin(s.t * 3 + sp.phase) * 0.05).setAlpha(0.32);
         } else sp.aura.setVisible(false);
       }
@@ -231,11 +238,11 @@ export function startMatch(parent, s, opts) {
       this.ballShadow.setPosition(SX(b.y) + 3, SY(b.x) + 5).setScale(0.45 + z * 0.05).setAlpha(Math.max(0.12, 0.35 - z * 0.05));
       // Ball trails: fire for a Thunder shot, the passer's colour for Vision and Maestro balls, white for anything fast.
       const bsp = Math.hypot(b.vx, b.vy), thunder = b.shot && b.shot.thunder;
-      this.fire.setPosition(this.ball.x, this.ball.y); this.fire.emitting = !!thunder && !b.owner;
+      this.fire.setPosition(this.ball.x, this.ball.y); this.fire.emitting = !lite && !!thunder && !b.owner;
       this.trail.setPosition(this.ball.x, this.ball.y);
       const tcol = s.vision ? hex(ABIL.passing.color) : b.shot ? 0xffffff : b.last && b.last.has && b.last.has("passing") ? hex(ABIL.passing.color) : 0xffffff;
       this.trail.setParticleTint(tcol);
-      this.trail.emitting = !thunder && !b.owner && bsp > 13;
+      this.trail.emitting = !lite && !thunder && !b.owner && bsp > 13;
 
       const me = ctrlP(s);
       if (me) {
@@ -260,7 +267,7 @@ export function startMatch(parent, s, opts) {
 
   // Sized by hand from the parent's layout box (not its on-screen box), so the match is
   // drawn correctly even when the screen is turned a quarter for an upright phone.
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  let dpr = lite ? 1 : Math.min(1.5, window.devicePixelRatio || 1);
   const dims = () => [Math.max(1, parent.offsetWidth), Math.max(1, parent.offsetHeight)];
   const [w0, h0] = dims();
   const game = new Phaser.Game({
@@ -272,6 +279,11 @@ export function startMatch(parent, s, opts) {
     banner: false,
     scene: [MatchScene],
   });
+  function goLite() {
+    lite = true; s.lite = true; onLite && onLite();
+    if (dpr !== 1) { dpr = 1; try { const [w, h] = dims(); game.scale.resize(w, h); game.scale.setZoom(1); } catch (_) {} }
+  }
+  if (lite) s.lite = true;
   return {
     pause() { game.scene.pause("match"); },
     resume() { game.scene.resume("match"); },
