@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Sessions Games",
+  "short_name": "Sessions Games",
+  "description": "Quick, competitive games for session players. Football now, with basketball, padel and badminton next. Link Sessions Pro to play your real session-mates.",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#110b2b",
+  "theme_color": "#110b2b",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -508,8 +508,7 @@ export function step(s, dt) {
         if (b.owner === p) userPass(s, p, false);
         else tackle(s, p);
       } else if (a === "through") {
-        if (b.owner === p) userPass(s, p, true);
-        else switchPlayer(s, p);
+        if (b.owner !== p) switchPlayer(s, p); // SWITCH (only when you don't have the ball)
       } else if (a === "shootStart" && b.owner === p) s.charge = 0;
     } else {
       p.think -= dt;

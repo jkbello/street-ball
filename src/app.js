@@ -629,14 +629,14 @@ function say(kind, force) {
 // ── daily missions (kept on this phone; three new ones every day) ──
 const MISSIONS = {
   goals: { need: 2, txt: "Score 2 goals" }, wins: { need: 2, txt: "Win 2 matches" }, supers: { need: 2, txt: "Use your Super twice" },
-  tackles: { need: 5, txt: "Win 5 tackles" }, passes: { need: 20, txt: "Play 20 passes" }, throughs: { need: 3, txt: "Play 3 through balls" },
+  tackles: { need: 5, txt: "Win 5 tackles" }, passes: { need: 20, txt: "Play 20 passes" }, intercepts: { need: 3, txt: "Make 3 interceptions" },
   clean: { need: 1, txt: "Win without conceding" }, streak: { need: 3, txt: "Win 3 in a row" },
 };
 const MISSION_XP = 40;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 function missions() {
   let m = store.get("missions", null);
-  if (!m || m.day !== today()) {
+  if (!m || m.day !== today() || m.list.some((x) => !MISSIONS[x.k])) {
     let a = [...today()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
     const r = () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296);
     const keys = Object.keys(MISSIONS).sort(() => r() - 0.5).slice(0, 3);
@@ -699,7 +699,8 @@ function toast(text, sub, ms = 1300, bad = false) {
 }
 
 function onEvent(e) {
-  if (e.type === "pass" && e.user) { bump("passes"); if (e.through) bump("throughs"); }
+  if (e.type === "pass" && e.user) bump("passes");
+  if (e.type === "intercept" && e.user) bump("intercepts");
   if (e.type === "tackle" && e.user) { bump("tackles"); say("tackle"); }
   if (e.type === "super") { if (e.team === 0) { bump("supers"); say("super", true); $("comm").textContent = SAY.super[e.key]; } else say("theirSuper", true); }
   if (e.type === "save") say(e.team === 0 ? "ourSave" : "theirSave");
@@ -777,8 +778,9 @@ function onTick(s) {
   if (hudCache.ko !== koTxt) { const k = $("koTip"); if (koTxt) k.textContent = koTxt; k.classList.toggle("on", !!koTxt); k.style.background = s.kickTeam === 0 ? "" : "rgba(255,84,112,.95)"; k.style.color = s.kickTeam === 0 ? "" : "#fff"; hudCache.ko = koTxt; }
   const opp = s.hype[1] >= 1;
   if (hudCache.opp !== opp) { $("oppSup").classList.toggle("on", opp); hudCache.opp = opp; }
-  const lab2 = me && s.ball.owner === me ? "THROUGH" : "SWITCH";
-  if (hudCache.lab2 !== lab2) { $("bThru").textContent = lab2; hudCache.lab2 = lab2; }
+  // SWITCH only shows when you don't have the ball.
+  const sw = !(me && s.ball.owner === me);
+  if (hudCache.sw !== sw) { $("bThru").classList.toggle("off", !sw); hudCache.sw = sw; }
   if (!s.lite || (hudCache.rf = (hudCache.rf || 0) + 1) % 3 === 0) drawRadar(s);
   const lab = me && s.ball.owner === me ? "PASS" : "TACKLE";
   if (hudCache.lab !== lab) { $("bPrim").textContent = lab; hudCache.lab = lab; }
@@ -936,7 +938,7 @@ pad("bThru", () => { mt.input.a = "through"; });
 pad("bSprint", () => { mt.input.sprint = true; $("bSprint").classList.add("on"); }, () => { mt.input.sprint = false; $("bSprint").classList.remove("on"); });
 ["touchmove", "gesturestart", "dblclick", "contextmenu"].forEach((t) => $("match").addEventListener(t, (e) => e.preventDefault(), { passive: false }));
 
-// Keyboard for testing on a computer: arrows or WASD, J pass/tackle, K shoot (hold), L super, I through/switch, Shift sprint.
+// Keyboard for testing on a computer: arrows or WASD, J pass/tackle, K shoot (hold), L super, I switch, Shift sprint.
 const keys = new Set();
 function keyStick() {
   if (!mt) return;
@@ -965,5 +967,7 @@ window.addEventListener("keyup", (e) => {
 
 renderHome();
 loadUser();
+// Install as an app, open fast next time, and cope with a bad connection.
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(() => {});
 // Fetch the match in the background while they look at the home screen.
 (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => loadMatch().catch(() => {}));
