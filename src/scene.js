@@ -12,7 +12,7 @@ const SX = (y) => (P.L - y) * PX;
 const SY = (x) => x * PX;
 
 export function startMatch(parent, s, opts) {
-  const { homeColor, awayColor, onEvent, onTick } = opts;
+  const { homeColor, awayColor, onEvent, onTick, onReplay } = opts;
 
   class MatchScene extends Phaser.Scene {
     constructor() { super("match"); }
@@ -33,6 +33,7 @@ export function startMatch(parent, s, opts) {
       this.trail = trail({});
       this.fire = trail({ lifespan: 420, scale: { start: 0.7, end: 0.05 }, alpha: { start: 1, end: 0 }, frequency: 8, tint: [0xffe066, 0xff8a3d, 0xff5470], speed: { min: 10, max: 60 } });
       this.ghostT = 0;
+      this.hist = []; this.replay = null; // the last few seconds, for goal replays
       this.confetti = this.add.particles(0, 0, "dot", {
         speed: { min: 180, max: 520 }, angle: { min: 200, max: 340 }, gravityY: 600, lifespan: 1600,
         scale: { start: 1, end: 0.4 }, quantity: 0, emitting: false, rotate: { min: 0, max: 360 },
@@ -154,6 +155,13 @@ export function startMatch(parent, s, opts) {
     onEvent(e) {
       if (e.type === "goal") {
         const yours = e.team === 0;
+        // Show the goal again in slow motion once the celebration has had a moment.
+        const frames = this.hist.slice(-120);
+        this.time.delayedCall(1500, () => {
+          if (frames.length < 30) return;
+          this.replay = { frames, i: 0 };
+          onReplay && onReplay(true);
+        });
         this.cameras.main.shake(380, 0.012);
         this.confetti.setPosition(this.ball.x, this.ball.y);
         this.confetti.setParticleTint(hex(yours ? homeColor : awayColor));
@@ -176,6 +184,17 @@ export function startMatch(parent, s, opts) {
 
     draw(dt) {
       const b = s.ball;
+      if (this.replay) {
+        // Replay: pose everyone from the saved frames (the match is paused while it plays).
+        const R = this.replay, f = R.frames[Math.min(R.frames.length - 1, Math.floor(R.i))];
+        s.players.forEach((p, k) => { const q = f.p[k]; p.x = q[0]; p.y = q[1]; p.fx = q[2]; p.fy = q[3]; p.vx = q[4]; p.vy = q[5]; });
+        b.x = f.b[0]; b.y = f.b[1]; b.z = f.b[2]; b.vx = f.b[3]; b.vy = f.b[4]; b.owner = null;
+        R.i += 0.6;
+        if (R.i >= R.frames.length) { this.replay = null; onReplay && onReplay(false); s.pause = Math.min(s.pause, 0.25); }
+      } else if (s.pause <= 0) {
+        this.hist.push({ p: s.players.map((p) => [p.x, p.y, p.fx, p.fy, p.vx, p.vy]), b: [b.x, b.y, b.z, b.vx, b.vy] });
+        if (this.hist.length > 200) this.hist.shift();
+      }
       for (const sp of this.sprites) {
         const p = sp.p, x = SX(p.y), y = SY(p.x), v = Math.hypot(p.vx, p.vy);
         sp.phase += dt * v * 2.2;

@@ -2,9 +2,9 @@
 
 Games for [Sessions Pro](https://sessionspro.app) players, at **https://games.sessionspro.app/**.
 
-Fast 5v5 street football anyone can play: create a player, earn XP, level up your card. Sessions Pro players can link their account to play with their real session-mates and real cards.
+Fast 7-a-side street football anyone can play: create a player, earn XP, level up your card. Sessions Pro players can link their account to play with their real session-mates and real cards.
 
-- **Football (5v5):** 90-second matches, winner stays on and the next team comes in, just like a real session night.
+- **Football (7-a-side):** 90-second matches, winner stays on and the next team comes in, just like a real session night.
 - Basketball 3x3, padel and badminton are coming, one at a time, on the same pattern.
 
 ## Build

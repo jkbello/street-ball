@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#110b2b">
-<title>Sessions Games: 5v5 street football</title>
-<meta name="description" content="Fast 5v5 street football. 90-second matches, winner stays on. Build your player card. Link Sessions Pro to play with your real session-mates.">
+<title>Sessions Games: 7-a-side street football</title>
+<meta name="description" content="Fast 7-a-side street football. 90-second matches, winner stays on. Build your player card. Link Sessions Pro to play with your real session-mates.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23110b2b'/%3E%3Ccircle cx='32' cy='32' r='17' fill='%23c8ff2e'/%3E%3C/svg%3E">
 <style>
 @font-face { font-family: "Lilita One"; src: url(data:font/woff2;base64,__LILITA__) format("woff2"); font-display: swap; }
@@ -83,6 +83,31 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .link { display: flex; align-items: center; gap: 12px; }
 .link .ic { width: 44px; height: 44px; border-radius: 14px; background: #f4f1ea; display: grid; place-items: center; flex: none; }
 .link .ic b { width: 18px; height: 18px; border-radius: 50%; background: #121110; }
+/* Picking teams, like a real session: captains choose one by one */
+.caps { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.cap { flex: 1 1 120px; border-radius: 14px; background: var(--s1); padding: 8px 10px; border: 2px solid transparent; transition: border-color .2s, transform .2s; }
+.cap.now { border-color: var(--tc); transform: translateY(-2px); box-shadow: 0 0 18px -4px var(--tc); }
+.cap .hd { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 13px; }
+.cap .hd i { width: 22px; height: 22px; border-radius: 7px; background: var(--tc); display: grid; place-items: center; font-style: normal; font-family: "Lilita One"; font-size: 11px; color: #17200a; }
+.cap .ms { display: flex; gap: 3px; margin-top: 6px; flex-wrap: wrap; min-height: 18px; }
+.cap .ms span { font-size: 10px; font-weight: 900; padding: 1px 5px; border-radius: 5px; background: rgba(255,255,255,.08); }
+.cap .ms span.me { background: var(--lime); color: #17200a; }
+.pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin-top: 14px; }
+.pk { position: relative; border-radius: 14px; background: var(--s1); padding: 8px 8px 9px; text-align: left; border: 2px solid rgba(255,255,255,.06); transition: opacity .3s, transform .25s, border-color .2s; color: #fff; }
+.pk .o { font-family: "Lilita One"; font-size: 24px; line-height: 1; }
+.pk .n { font-weight: 900; font-size: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk .b { font-size: 10px; font-weight: 800; opacity: .7; margin-top: 2px; }
+.pk .d { position: absolute; right: 8px; top: 9px; display: flex; gap: 3px; }
+.pk.can { cursor: pointer; border-color: rgba(200,255,46,.35); }
+.pk.can:active { transform: scale(.96); }
+.pk.me { border-color: var(--lime); box-shadow: 0 0 16px -4px var(--lime); }
+.pk.gone { opacity: .22; transform: scale(.94); }
+.pk.gone::after { content: attr(data-t); position: absolute; right: 6px; bottom: 6px; font-family: "Lilita One"; font-size: 12px; padding: 1px 6px; border-radius: 6px; background: var(--tc); color: #17200a; }
+.pk.just { animation: picked .5s ease-out; }
+@keyframes picked { 0% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(.94); opacity: .22; } }
+.pickban { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%) scale(.7) rotate(-4deg); font-family: "Lilita One"; font-size: 56px; line-height: 1; text-align: center; color: var(--lime); -webkit-text-stroke: 2px #110b2b; text-shadow: 0 6px 0 #110b2b; opacity: 0; pointer-events: none; transition: opacity .2s, transform .3s cubic-bezier(.2,1.6,.4,1); z-index: 30; white-space: nowrap; }
+.pickban small { display: block; font-family: Nunito; font-weight: 900; font-size: 15px; color: #fff; -webkit-text-stroke: 0; text-shadow: 0 2px 8px rgba(0,0,0,.8); margin-top: 8px; }
+.pickban.on { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
 .team { border-radius: 20px; background: var(--s1); padding: 14px; margin-top: 12px; border: 2px solid transparent; }
 .team.mine { border-color: var(--lime); box-shadow: 0 0 24px rgba(200,255,46,.15); }
 .team .hd { display: flex; align-items: center; gap: 10px; }
@@ -126,6 +151,12 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 #bSprint { width: 68px; height: 68px; right: 22px; bottom: 116px; background: var(--cyan); color: #082a33; box-shadow: 0 6px 0 var(--cyan-d), 0 12px 24px rgba(0,0,0,.3); }
 .pad.press { box-shadow: 0 2px 0 rgba(0,0,0,.3) !important; }
 .ringc { position: absolute; inset: -9px; border-radius: 50%; pointer-events: none; opacity: 0; }
+#bThru { width: 60px; height: 60px; right: 204px; bottom: 26px; background: #ffcc33; color: #2a1f00; font-size: 10px; box-shadow: 0 6px 0 #b88a10, 0 12px 24px rgba(0,0,0,.3); }
+.radar { position: absolute; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: 156px; height: 104px; border-radius: 10px; background: rgba(17,11,43,.55); border: 1.5px solid rgba(255,255,255,.25); pointer-events: none; }
+.replaytag { position: absolute; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none; opacity: 0; transition: opacity .25s; box-shadow: inset 0 46px 0 #000, inset 0 -46px 0 #000; }
+.replaytag b { position: absolute; left: 18px; top: 8px; font-family: "Lilita One"; font-weight: 400; font-size: 22px; color: var(--lime); letter-spacing: .06em; }
+.replaytag b::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--coral); margin-right: 8px; vertical-align: middle; animation: blink 1s steps(2) infinite; }
+.replaytag.on { opacity: 1; }
 /* Super: a meter that fills from good play, then one big move */
 #bSuper { width: 68px; height: 68px; right: 118px; bottom: 104px; background: #1d1450; color: rgba(255,255,255,.55); font-family: "Lilita One"; font-weight: 400; font-size: 12px; line-height: 1; text-align: center; box-shadow: 0 6px 0 #0b0720, 0 12px 24px rgba(0,0,0,.3); --sc: #c8ff2e; overflow: visible; }
 #bSuper .meter { position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; -webkit-mask: radial-gradient(circle, transparent 37px, #000 38px); mask: radial-gradient(circle, transparent 37px, #000 38px); }
@@ -190,6 +221,8 @@ input:focus { outline: none; border-color: var(--cyan); }
 #bShoot { width: clamp(76px, calc(var(--u) * 26), 104px); height: clamp(76px, calc(var(--u) * 26), 104px); }
 #bPrim { width: clamp(60px, calc(var(--u) * 20), 80px); height: clamp(60px, calc(var(--u) * 20), 80px); right: clamp(86px, calc(var(--u) * 29), 114px); }
 #bSprint { width: clamp(52px, calc(var(--u) * 17), 70px); height: clamp(52px, calc(var(--u) * 17), 70px); bottom: clamp(88px, calc(var(--u) * 29), 118px); }
+#bThru { width: clamp(46px, calc(var(--u) * 15), 60px); height: clamp(46px, calc(var(--u) * 15), 60px); right: clamp(156px, calc(var(--u) * 51), 204px); bottom: clamp(16px, calc(var(--u) * 6), 26px); }
+.radar { width: clamp(118px, calc(var(--u) * 40), 156px); height: clamp(78px, calc(var(--u) * 27), 104px); }
 #bSuper { width: clamp(52px, calc(var(--u) * 17), 70px); height: clamp(52px, calc(var(--u) * 17), 70px); right: clamp(90px, calc(var(--u) * 30), 120px); bottom: clamp(80px, calc(var(--u) * 27), 106px); }
 #bSuper .meter { -webkit-mask: radial-gradient(closest-side, transparent 84%, #000 85%); mask: radial-gradient(closest-side, transparent 84%, #000 85%); }
 .pads { width: clamp(170px, calc(var(--u) * 54), 210px); height: clamp(160px, calc(var(--u) * 50), 210px); }
@@ -210,7 +243,7 @@ input:focus { outline: none; border-color: var(--cyan); }
   <div class="hero" id="hero"></div>
   <div class="games">
     <button class="game football feature" id="goFootball">
-      <span class="tag">5v5 · 90 seconds</span><span class="play">PLAY</span>
+      <span class="tag">7-a-side · 90 seconds</span><span class="play">PLAY</span>
       <svg class="art" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#fff"/><path d="M50 30l15 11-6 18H41l-6-18z" fill="#110b2b"/><path d="M50 10v20M65 41l19-7M59 59l12 16M41 59L29 75M35 41l-19-7" stroke="#110b2b" stroke-width="4"/></svg>
       <h2>Street Football</h2><p>Winner stays on. Level up your card.</p>
     </button>
@@ -234,6 +267,19 @@ input:focus { outline: none; border-color: var(--cyan); }
   </div>
   <p class="small" style="text-align:center;margin-top:22px">Sessions Games · JIKAM NIG LTD</p>
 </div></div></section>
+
+<section class="screen" id="draft"><div class="scroll"><div class="wrap">
+  <button class="linkish" id="draftBack">← Back</button>
+  <div class="eyebrow" id="drEyebrow">Picking teams</div>
+  <h1 style="font-size:40px;margin-top:6px" id="drTitle">Captains are picking</h1>
+  <p class="small" id="drSub"></p>
+  <div class="caps" id="caps"></div>
+  <div class="pool" id="pool"></div>
+  <div style="height:100px"></div>
+</div></div>
+  <div class="dock"><div><button class="btn ghost" id="drSkip">Skip to the teams</button></div></div>
+  <div class="pickban" id="pickBan"></div>
+</section>
 
 <section class="screen" id="lineup"><div class="scroll"><div class="wrap">
   <button class="linkish" id="lineBack">← Back</button>
@@ -288,13 +334,16 @@ input:focus { outline: none; border-color: var(--cyan); }
     <div class="pad" id="bSprint">SPRINT</div>
     <div class="pad" id="bPrim">PASS</div>
     <div class="pad" id="bShoot"><span class="ringc" id="ring"></span>SHOOT</div>
+    <div class="pad" id="bThru">THROUGH</div>
     <div class="pad" id="bSuper"><span class="meter" id="supMeter"></span><span><small>SUPER</small><span id="supTxt">BURST</span></span></div>
   </div>
+  <canvas class="radar" id="radar" width="312" height="208"></canvas>
+  <div class="replaytag" id="replayTag"><b>REPLAY</b></div>
   <div class="oppsup" id="oppSup">THEIR SUPER IS READY</div>
   <div class="supban" id="supBan"><b id="supBanT">THUNDER</b><span id="supBanS">MUSA</span></div>
   <div class="tutorial" id="tutorial">
     <div class="tip" style="left:24px;bottom:170px"><b>Move</b>Thumb anywhere on the left half, then drag.</div>
-    <div class="tip" style="right:236px;bottom:28px;text-align:right"><b>Pass · Shoot</b>Hold SHOOT for power, but not too long. No ball? PASS becomes TACKLE.</div>
+    <div class="tip" style="right:236px;bottom:28px;text-align:right"><b>Pass · Shoot</b>Point the stick at a teammate and PASS: control jumps to them. THROUGH plays it into space (or SWITCH when you don't have the ball). Hold SHOOT for power. No ball? PASS becomes TACKLE.</div>
     <div class="tip" style="right:250px;bottom:150px;text-align:right"><b>Super</b>Good play fills the ring. When it glows, tap it: your player's Super depends on their best stat.</div>
     <div class="tip" style="left:50%;transform:translateX(-50%);top:16%;text-align:center;max-width:300px"><b>You're the ring</b>Defending, you jump to whoever is nearest the ball.<br><br><span class="small">Tap to start</span></div>
   </div>

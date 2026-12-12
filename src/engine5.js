@@ -1,20 +1,23 @@
-// Sessions Games: 5v5 football engine (pure, top-down). Units: metres and seconds.
+// Sessions Games: 7-a-side football engine (pure, top-down). Units: metres and seconds.
 // Team 0 (yours) attacks toward y = 0; team 1 attacks toward y = L.
-// Each side: 4 outfield players and a keeper. Every player plays to their card:
+// Each side: 6 outfield players and a keeper. Every player plays to their card:
 // pace, shooting, passing, defence, stamina and form all change what they can do.
 "use strict";
 
 export const P = {
-  W: 34, L: 52, GOAL_W: 6, BOX: 7, CONTROL_R: 0.85, FRICTION: 6.2, BOUNCE: 0.6, ACC: 22,
+  W: 38, L: 58, GOAL_W: 6.4, BOX: 7.5, OUT: 6, CONTROL_R: 0.85, FRICTION: 6.2, BOUNCE: 0.6, ACC: 22,
   PASS_MIN: 10, PASS_MAX: 21, SHOT_MIN: 14, CHARGE_T: 0.65,
   TACKLE_R: 1.6, TACKLE_CD: 0.8, STUN: 0.55, KICK_CD: 0.28,
   SPRINT: 1.32, STAM_REGEN: 0.16,
-  DUR: 90, GOAL_PAUSE: 2.2, DRIBBLE_SLOW: 0.88,
+  DUR: 90, GOAL_PAUSE: 4.2, DRIBBLE_SLOW: 0.88,
   GK_LINE: 1.2, GK_REACH: 1.0, GK_DIVE: 9.5, SWITCH_GAP: 0.45,
 };
 
-// Formation for team 0 as fractions of the pitch: two at the back, two in front.
-const FORM = [[0.3, 0.8], [0.7, 0.8], [0.34, 0.6], [0.66, 0.6]];
+// Formation for team 0 as fractions of the pitch (a 2-3-1): two at the back,
+// three across the middle, one up front. Index 5 is the striker who kicks off.
+const FORM = [[0.3, 0.82], [0.7, 0.82], [0.16, 0.66], [0.5, 0.7], [0.84, 0.66], [0.5, 0.56]];
+export const SIDE = 7;
+const ST = 5; // the striker's index
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -91,13 +94,13 @@ export function create(seed, home, away, opts = {}) {
     rand: rng(seed || 1), t: 0, clock: opts.dur || P.DUR, score: [0, 0], pause: 0, over: false, events: [],
     ball: { x: P.W / 2, y: P.L / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: null, shot: null },
     players: [], lastPasser: null, charge: null, switchT: 0, slow: 0, aiOnly: !!opts.aiOnly,
-    hype: [0, 0], vision: null, wind: [0, 0], full: [0, 0], // hype: each team's Super meter, 0..1
+    hype: [0, 0], vision: null, wind: [0, 0], full: [0, 0], passTo: null, grace: 0, kickTeam: 0, // hype: each team's Super meter, 0..1
     input: { jx: 0, jy: 0, a: null, shootDown: false, sprint: false },
   };
   for (const [team, side] of [[0, home], [1, away]]) {
     const gk = pickKeeper(side);
-    side.filter((m) => m !== gk).slice(0, 4).forEach((m, i) => s.players.push(mkPlayer(team, i, m)));
-    s.players.push(mkPlayer(team, 4, gk, true));
+    side.filter((m) => m !== gk).slice(0, P.OUT).forEach((m, i) => s.players.push(mkPlayer(team, i, m)));
+    s.players.push(mkPlayer(team, P.OUT, gk, true));
   }
   const me = s.players.find((p) => p.team === 0 && p.me && !p.gk) || s.players.find((p) => p.team === 0 && !p.gk);
   me.me = true;
@@ -166,8 +169,17 @@ function kickoff(s, team) {
     }
     p.vx = p.vy = 0; p.stun = 0; p.kickCd = 0; p.tackleCd = 0.5; p.hold = 0; p.dive = 0;
   }
-  const st = s.players.find((p) => p.team === team && p.idx === 2);
+  // The defending side stands outside the centre circle and off the middle lane,
+  // so the team kicking off has a straight run at goal through the middle.
+  for (const p of s.players) if (p.team !== team && !p.gk) {
+    const dx = p.x - P.W / 2;
+    if (Math.abs(dx) < 4.5) p.x = P.W / 2 + (dx >= 0 ? 1 : -1) * (4.5 + Math.abs(dx) * 0.6);
+    p.y = p.team === 0 ? Math.max(p.y, P.L / 2 + 5.5) : Math.min(p.y, P.L / 2 - 5.5);
+  }
+  const st = s.players.find((p) => p.team === team && p.idx === ST);
   st.x = P.W / 2; st.y = P.L / 2 + (team === 0 ? 0.7 : -0.7);
+  st.fx = 0; st.fy = team === 0 ? -1 : 1;
+  s.grace = 1.4; s.kickTeam = team; s.passTo = null;
   Object.assign(s.ball, { x: P.W / 2, y: P.L / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: st, last: st, shot: null });
   for (const q of s.players) q.ctrl = false;
   if (!s.aiOnly) {
@@ -196,14 +208,14 @@ function kick(s, p, vx, vy, kind, extra) {
   emit(s, kind, Object.assign({ team: p.team, name: p.name, user: p.ctrl, x: p.x, y: p.y }, extra || {}));
 }
 
-function pass(s, p, target, lead = 0.4) {
+function pass(s, p, target, lead = 0.4, errMul = 1) {
   const vis = supOn(p, "passing"), mae = p.has("passing");
   if (vis || mae) lead += 0.18;
   const tx = clamp(target.x + target.vx * lead, 0.6, P.W - 0.6), ty = clamp(target.y + target.vy * lead, 0.6, P.L - 0.6);
   const d = len(tx - p.x, ty - p.y) || 1;
   const v = clamp(d * 1.1 + 5 + (mae ? 2 : 0) + (vis ? 3 : 0), P.PASS_MIN, P.PASS_MAX + (mae ? 2 : 0) + (vis ? 3 : 0));
   // Passing decides how far off the line the ball goes: 50 sprays it, 90 is near perfect.
-  const err = vis ? 0 : (1 - sk(p.a.pas) * 0.85) * 0.14 * (mae ? 0.4 : 1) * (s.rand() - 0.5) * 2 * (1 + d / 25);
+  const err = vis ? 0 : (1 - sk(p.a.pas) * 0.85) * 0.14 * (mae ? 0.4 : 1) * errMul * (s.rand() - 0.5) * 2 * (1 + d / 25);
   const ang = Math.atan2(ty - p.y, tx - p.x) + err;
   kick(s, p, Math.cos(ang) * v, Math.sin(ang) * v, "pass", { to: target.name, vision: vis, maestro: mae });
   if (vis) { s.vision = { team: p.team, to: target, t: 1.6 }; target.sup = { key: "pace", t: 1.6, gift: true }; endSuper(s, p); }
@@ -225,6 +237,33 @@ function shoot(s, p, aimX, power, errMul = 1) {
   if (thunder) { s.ball.shot.thunder = true; endSuper(s, p); }
 }
 
+/** A ball into space ahead of a teammate. Lofted over the defence when the lane is blocked. */
+function throughBall(s, p, t) {
+  if (supOn(p, "passing")) return pass(s, p, t, 0.9);
+  const dirY = p.team === 0 ? -1 : 1;
+  const tx = clamp(t.x + t.vx * 0.5, 1.2, P.W - 1.2), ty = clamp(t.y + t.vy * 0.4 + dirY * (5.5 + sk(p.a.pas) * 3), 1.5, P.L - 1.5);
+  const d = len(tx - p.x, ty - p.y) || 1, lob = !laneOpen(s, p, tx, ty, 1.0);
+  const v = clamp(d * (lob ? 0.92 : 1.02) + 4, P.PASS_MIN, P.PASS_MAX + 3);
+  const err = (1 - sk(p.a.pas) * 0.85) * 0.12 * (p.has("passing") ? 0.4 : 1) * (s.rand() - 0.5) * 2;
+  const ang = Math.atan2(ty - p.y, tx - p.x) + err;
+  kick(s, p, Math.cos(ang) * v, Math.sin(ang) * v, "pass", { to: t.name, through: true, lob });
+  if (lob) s.ball.vz = 6.5;
+}
+/** Your pass: it goes to the teammate your stick points at, and control locks onto them at once. */
+function userPass(s, p, through) {
+  const t = userPassTarget(s, p);
+  if (!t) return;
+  if (through) throughBall(s, p, t); else pass(s, p, t, 0.4, 0.35);
+  s.passTo = { p: t, t: 3 };
+  setCtrl(s, t);
+  s.switchT = 1.2;
+}
+/** Defending: jump to the teammate best placed to win the ball. */
+function switchPlayer(s, me) {
+  const b = s.ball;
+  const c = s.players.filter((q) => q.team === 0 && !q.gk && q !== me).sort((x, y) => len(x.x - b.x, x.y - b.y) - len(y.x - b.x, y.y - b.y))[0];
+  if (c) { setCtrl(s, c); s.switchT = 1.5; }
+}
 const tackleR = (p) => P.TACKLE_R + (p.has("defence") ? 0.45 : 0) + (supOn(p, "defence") ? 1.2 : 0);
 function tackle(s, p) {
   if (p.tackleCd > 0 || p.stun > 0) return;
@@ -254,6 +293,13 @@ function aiThink(s, p) {
   if (p.gk) return gkThink(s, p, D);
   const outfield = s.players.filter((q) => q.team === p.team && !q.gk);
   const back = p.idx < 2; // the two at the back hold shape
+  // Just after kick-off the defending side holds its shape instead of rushing the ball.
+  if (s.grace > 0 && p.team !== s.kickTeam) {
+    const hx = (p.team === 0 ? FORM[p.idx][0] : 1 - FORM[p.idx][0]) * P.W;
+    p.tx = Math.abs(hx - P.W / 2) < 4.5 ? P.W / 2 + Math.sign(hx - P.W / 2 || 1) * 5 : hx;
+    p.ty = p.team === 0 ? Math.max(p.y, P.L / 2 + 5) : Math.min(p.y, P.L / 2 - 5);
+    return;
+  }
 
   if (b.owner === p) {
     const keeper = s.players.find((q) => q.gk && q.team !== p.team);
@@ -261,10 +307,10 @@ function aiThink(s, p) {
     const press = Math.min(...opps(s, p).filter((o) => !o.gk).map((o) => len(o.x - p.x, o.y - p.y)));
     const far = keeper.x < P.W / 2 ? 1 : -1;
     const aim = P.W / 2 + far * (P.GOAL_W / 2 - 0.7 + (1 - D.smart) * 0.8 * (s.rand() - 0.5));
-    const shootRange = 11 + sk(p.a.sho) * 7 + (p.has("shooting") ? 3 : 0) + (supOn(p, "shooting") ? 6 : 0);
+    const shootRange = 13 + sk(p.a.sho) * 7 + (p.has("shooting") ? 3 : 0) + (supOn(p, "shooting") ? 6 : 0);
     if (supOn(p, "shooting") && dGoal < shootRange) { p.want = { a: "shoot", x: aim, pow: 0.95 }; return; }
-    if (dGoal < shootRange && laneOpen(s, p, aim, gy, 0.9) && s.rand() < 0.5 + D.smart * 0.35) { p.want = { a: "shoot", x: aim, pow: 0.62 + s.rand() * 0.3 }; return; }
-    if (dGoal < 8) { p.want = { a: "shoot", x: aim, pow: 0.72 }; return; }
+    if (dGoal < shootRange && laneOpen(s, p, aim, gy, 0.8) && s.rand() < 0.6 + D.smart * 0.3) { p.want = { a: "shoot", x: aim, pow: 0.62 + s.rand() * 0.3 }; return; }
+    if (dGoal < 9.5) { p.want = { a: "shoot", x: aim, pow: 0.72 }; return; }
     const prog = (m) => m.y * dirY;
     const options = mates(s, p).filter((m) => laneOpen(s, p, m.x, m.y, 1.1) && len(m.x - p.x, m.y - p.y) > 4);
     const fwd = options.filter((m) => prog(m) > prog(p) + 2).sort((a, c) => prog(c) - prog(a))[0];
@@ -365,7 +411,7 @@ export function userPassTarget(s, p) {
   for (const q of mates(s, p)) {
     const dx = q.x - p.x, dy = q.y - p.y, d = len(dx, dy) || 1;
     const align = (dx * fx + dy * fy) / d;
-    const v = align * 2.2 + (laneOpen(s, p, q.x, q.y, 1.0) ? 1 : 0) - d / 30;
+    const v = align * 4 + (laneOpen(s, p, q.x, q.y, 1.0) ? 0.8 : 0) - d / 40;
     if (v > bv) { bv = v; best = q; }
   }
   return best;
@@ -388,6 +434,8 @@ export function step(s, dt) {
   s.clock -= dt;
   if (s.clock <= 0) { s.clock = 0; s.over = true; emit(s, "fulltime", { score: s.score.slice() }); return; }
   s.switchT = Math.max(0, s.switchT - dt);
+  s.grace = Math.max(0, s.grace - dt);
+  if (s.passTo && (s.passTo.t -= dt) <= 0) s.passTo = null;
   const b = s.ball, inp = s.input;
   let me = ctrlP(s);
 
@@ -429,11 +477,22 @@ export function step(s, dt) {
       if (sprinting) spd *= P.SPRINT + (p.has("pace") ? 0.1 : 0);
       dvx = inp.jx * spd; dvy = inp.jy * spd;
       if (m > 0.15) { p.fx = inp.jx / (m || 1); p.fy = inp.jy / (m || 1); }
+      // Receiving your own pass with the stick let go: run onto the ball, like in FIFA.
+      else if (s.passTo && s.passTo.p === p && !b.owner) {
+        const bs = len(b.vx, b.vy) || 1, ux = b.vx / bs, uy = b.vy / bs;
+        const k = Math.max(0, (p.x - b.x) * ux + (p.y - b.y) * uy);
+        const ix = b.x + ux * Math.min(k, bs * 0.6), iy = b.y + uy * Math.min(k, bs * 0.6);
+        const dx = ix - p.x, dy = iy - p.y, d = len(dx, dy);
+        if (d > 0.3) { const v = Math.min(spd * 1.1, d * 4); dvx = (dx / d) * v; dvy = (dy / d) * v; p.fx = dx / d; p.fy = dy / d; }
+      }
       const a = inp.a; inp.a = null;
       if (a === "super") triggerSuper(s, p);
       else if (a === "primary") {
-        if (b.owner === p) { const t = userPassTarget(s, p); if (t) pass(s, p, t); }
+        if (b.owner === p) userPass(s, p, false);
         else tackle(s, p);
+      } else if (a === "through") {
+        if (b.owner === p) userPass(s, p, true);
+        else switchPlayer(s, p);
       } else if (a === "shootStart" && b.owner === p) s.charge = 0;
     } else {
       p.think -= dt;
@@ -525,6 +584,7 @@ export function step(s, dt) {
         emit(s, "control", { name: best.name, user: best.ctrl, team: best.team });
       }
       if (s.vision && s.vision.to === best) s.vision = null;
+      if (s.passTo) s.passTo = null;
       if (best.team === 0 && !best.gk && !best.ctrl) setCtrl(s, best);
     }
   }

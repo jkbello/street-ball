@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { P, ctrlP, create, ABIL, abilitiesOf, TRAIT_AT } from "./engine5.js";
-import { buildTeams, startNight, record, simulate, yourTeamOn, NIGHT_MATCHES } from "./night.js";
+import { P, ctrlP, create, ABIL, abilitiesOf, TRAIT_AT, SIDE } from "./engine5.js";
+import { draftPool, startNight, record, simulate, yourTeamOn, NIGHT_MATCHES, TEAM_COLORS } from "./night.js";
 import { startMatch, toEngine } from "./scene.js";
 
 const SUPABASE_URL = "https://jstpnamvgeeacxncyuic.supabase.co";
@@ -91,8 +91,21 @@ const sfx = {
     const f = { pace: 330, shooting: 110, passing: 440, defence: 160, stamina: 260 }[key] || 300;
     tone("sawtooth", f, f * 4, 0.45, 0.2); tone("sine", f / 2, f / 4, 0.6, 0.5); noise(0.9, 0.3, 600, 0.6, 0.05, 3000); noise(1.6, 0.22, 1100, 0.5, 0.35, 1700);
   },
+  ooh() { noise(1.1, 0.16, 700, 0.6, 0, 1300); },
   thunder() { tone("sine", 90, 30, 0.35, 1); noise(0.3, 0.5, 900, 0.6, 0, 300); },
 };
+// A crowd that hums along all match and roars when it matters.
+let crowd = null;
+function crowdOn() {
+  if (!ac || crowd) return;
+  if (!noiseBuf) noise(0.01, 0.0001, 500);
+  const src = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+  src.buffer = noiseBuf; src.loop = true; fl.type = "bandpass"; fl.frequency.value = 520; fl.Q.value = 0.5;
+  g.gain.value = 0.05; lfo.frequency.value = 0.17; lg.gain.value = 0.02; lfo.connect(lg); lg.connect(g.gain);
+  src.connect(fl); fl.connect(g); g.connect(master); src.start(); lfo.start();
+  crowd = { src, lfo, g };
+}
+function crowdOff() { if (!crowd) return; try { crowd.src.stop(); crowd.lfo.stop(); } catch (_) {} crowd = null; }
 const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (_) {} };
 
 // ── data ──
@@ -146,11 +159,11 @@ function myCard() {
 }
 
 /** Without Sessions Pro: a street league of players around your level, so it keeps up as you improve. */
-const STREET = ["Musa", "Chidi", "Seyi", "Ibrahim", "Tobi", "Emeka", "Yusuf", "Femi", "Sani", "Kunle", "Bayo", "Uche", "Dayo", "Ahmed", "Obi", "Tunde", "Bashir", "Kelechi", "Wale", "Nonso"];
+const STREET = ["Musa", "Chidi", "Seyi", "Ibrahim", "Tobi", "Emeka", "Yusuf", "Femi", "Sani", "Kunle", "Bayo", "Uche", "Dayo", "Ahmed", "Obi", "Tunde", "Bashir", "Kelechi", "Wale", "Nonso", "Jide", "Garba", "Nnamdi", "Lanre", "Aliyu", "Ifeanyi", "Shehu", "Rotimi"];
 function streetRoster(seedN) {
   let a = seedN >>> 0; const r = () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296);
   const me = myCard(), base = me.overall;
-  const names = STREET.slice().sort(() => r() - 0.5).slice(0, 14);
+  const names = STREET.slice().sort(() => r() - 0.5).slice(0, 20); // three teams of seven
   const others = names.map((n, i) => {
     const o = Math.max(50, Math.min(92, Math.round(base - 5 + r() * 12)));
     const v = () => Math.max(45, Math.min(95, Math.round(o + (r() - 0.5) * 14)));
@@ -294,27 +307,130 @@ $("goFootball").onclick = () => { audio(); if (!prog.name) return openCreate(); 
 function startNightFlow() {
   const linked = state.user && state.roster.length >= 2;
   const roster = linked ? state.roster.map((r) => (r.is_me ? { ...r, name: prog.name || r.name } : r)) : streetRoster(Date.now());
-  state.teams = buildTeams(roster, (Date.now() & 0xffff) || 7);
+  state.linked = linked;
+  startDraft(roster);
+}
+
+// ── picking teams, like a real session night ──
+// Captains pick one at a time (first pick, then back the other way). Some nights you're a captain
+// and choose; other nights you stand in the pool and wait to hear your name.
+const BEST = { pace: "PAC", shooting: "SHO", passing: "PAS", defence: "DEF", stamina: "STA" };
+let dr = null;
+function startDraft(roster) {
+  let a = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+  const r = () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const { n, me, pool } = draftPool(roster, a & 0xffff);
+  const everyone = me ? [me, ...pool] : pool;
+  const rank = everyone.slice().sort((x, y) => y.ovr - x.ovr).indexOf(me);
+  const youCap = !!me && ((rank < n && r() < 0.6) || r() < 0.3);
+  // The best few (give or take) captain tonight.
+  const others = pool.slice().sort((x, y) => (y.ovr + r() * 8) - (x.ovr + r() * 8));
+  const caps = youCap ? others.slice(0, n - 1) : others.slice(0, n);
+  const yourSlot = youCap ? Math.floor(r() * n) : -1;
+  if (youCap) caps.splice(yourSlot, 0, me);
+  const teams = caps.map((c, i) => ({ id: i, label: `I${i + 1}`, color: TEAM_COLORS[i], players: [c], cap: c }));
+  const left = everyone.filter((m) => !caps.includes(m));
+  const order = [];
+  for (let round = 0; order.length < left.length; round++) {
+    const ids = teams.map((t) => t.id);
+    for (const id of round % 2 ? ids.reverse() : ids) if (order.length < left.length) order.push(id);
+  }
+  dr = { n, teams, left, order, k: 0, youCap, yourSlot, timer: null, you: youCap ? yourSlot : null, r, pickNo: 0, total: left.length };
+  $("drEyebrow").textContent = state.linked ? (state.sessions.find((x) => x.id === state.sessionId)?.name || "Your session") : "Street league";
+  $("drTitle").textContent = youCap ? `You're captain of ${teams[yourSlot].label}` : "Captains are picking";
+  $("drSub").textContent = youCap
+    ? `${n} captains pick one player at a time, then back the other way. You pick ${["first", "second", "third", "fourth"][yourSlot]}. Tap a player when it's your turn.`
+    : `You're in the pool tonight. ${n} captains pick one at a time. Who'll call your name?`;
+  $("drSkip").textContent = "Skip to the teams";
+  show("draft");
+  renderDraft();
+  dr.timer = setTimeout(draftNext, 900);
+}
+function pkHtml(m, i) {
+  const c = m.card || {}, ab = abilitiesOf(c);
+  const dots = ab.traits.map((k) => `<i style="width:9px;height:9px;border-radius:50%;background:${ABIL[k].color};box-shadow:0 0 6px ${ABIL[k].color}"></i>`).join("");
+  const t = m.team != null ? dr.teams[m.team] : null;
+  const can = dr.youCap && m.team == null && dr.order[dr.k] === dr.yourSlot && !dr.done;
+  return `<button class="pk ${m.is_me ? "me" : ""} ${t ? "gone" : ""} ${can ? "can" : ""} ${m.just ? "just" : ""}" data-i="${i}" ${t ? `data-t="${t.label}" style="--tc:${t.color}"` : ""}>
+    <div class="o">${m.ovr}</div><div class="n">${esc(m.is_me ? prog.name || m.name : m.name)}</div><div class="b">${BEST[ab.superKey]} ${Math.round(c[ab.superKey] ?? 60)} · ${ABIL[ab.superKey].super}</div><div class="d">${dots}</div></button>`;
+}
+function renderDraft() {
+  const turn = dr.done ? -1 : dr.order[dr.k];
+  $("caps").innerHTML = dr.teams.map((t) => `<div class="cap ${t.id === turn ? "now" : ""}" style="--tc:${t.color}"><div class="hd"><i>${t.label}</i><span>${esc(t.cap.is_me ? "You" : t.cap.name)} <span class="small">captain</span></span><span style="margin-left:auto">${t.players.length}/${SIDE}</span></div>
+    <div class="ms">${t.players.slice(1).map((p) => `<span class="${p.is_me ? "me" : ""}">${esc(p.is_me ? "You" : first(p.name))}</span>`).join("")}</div></div>`).join("");
+  $("pool").innerHTML = dr.left.map((m, i) => pkHtml(m, i)).join("");
+  for (const m of dr.left) m.just = false;
+  $("pool").querySelectorAll(".pk.can").forEach((b) => (b.onclick = () => { tone("triangle", 660, 990, 0.1, 0.2); draftPick(dr.left[Number(b.dataset.i)]); }));
+  if (!dr.done && dr.youCap && turn === dr.yourSlot) $("drTitle").textContent = "Your pick";
+  else if (!dr.done && dr.youCap) $("drTitle").textContent = `${dr.teams[turn].label} is picking…`;
+}
+/** A computer captain picks: mostly the best player left, with a bit of friendship in it. */
+function cpuChoice() { return dr.left.filter((m) => m.team == null).sort((x, y) => (y.ovr + dr.r() * 7) - (x.ovr + dr.r() * 7))[0]; }
+function draftPick(m) {
+  clearTimeout(dr.timer);
+  const t = dr.teams[dr.order[dr.k]];
+  m.team = t.id; m.just = true; t.players.push(m); dr.k++; dr.pickNo++;
+  sfx.kick(0.9);
+  if (m.is_me) {
+    dr.you = t.id;
+    const last = dr.pickNo >= dr.total - 1;
+    dr.underdog = last;
+    pickBanner(last ? "Picked last…" : `${t.label} picked you!`, last ? "Prove them wrong: +20 XP tonight" : `Pick ${dr.pickNo} of ${dr.total} · captain ${t.cap.name}`, t.color);
+    if (!last) { sfx.cheer(); buzz([30, 30, 60]); } else sfx.groan();
+  }
+  if (dr.k >= dr.order.length) { dr.done = true; renderDraft(); $("drSkip").textContent = "See the teams"; dr.timer = setTimeout(finishDraft, 1500); return; }
+  renderDraft();
+  const yourTurn = dr.youCap && dr.order[dr.k] === dr.yourSlot;
+  if (!yourTurn) dr.timer = setTimeout(draftNext, dr.you != null && !dr.youCap ? 280 : 700);
+}
+function draftNext() {
+  if (!dr || dr.done) return;
+  if (dr.youCap && dr.order[dr.k] === dr.yourSlot) return renderDraft();
+  draftPick(cpuChoice());
+}
+let banT2 = null;
+function pickBanner(t, sub, color) {
+  const b = $("pickBan");
+  b.style.color = color; b.innerHTML = `${esc(t)}<small>${esc(sub)}</small>`;
+  b.classList.add("on"); clearTimeout(banT2); banT2 = setTimeout(() => b.classList.remove("on"), 1900);
+}
+$("drSkip").onclick = () => {
+  if (!dr) return;
+  clearTimeout(dr.timer);
+  while (!dr.done && dr.k < dr.order.length) draftPick(cpuChoice()); // your remaining picks: the best player left
+  clearTimeout(dr.timer);
+  finishDraft();
+};
+$("draftBack").onclick = () => { if (dr) clearTimeout(dr.timer); dr = null; show("home"); };
+function finishDraft() {
+  if (!dr) return;
+  clearTimeout(dr.timer);
+  // Your team goes first in the list (it keeps its own name); the rest follow in order.
+  const mine = dr.teams.find((t) => t.players.some((p) => p.is_me)) || dr.teams[0];
+  const ordered = [mine, ...dr.teams.filter((t) => t !== mine)];
+  state.teams = ordered.map((t, i) => ({ id: i, label: t.label, color: t.color, cap: t.cap, players: t.players.map((p) => ({ ...p, team: undefined, just: undefined })), ovr: Math.round(t.players.reduce((s2, p) => s2 + p.ovr, 0) / t.players.length) }));
   const used = new Set([prog.kit]);
   state.teams[0].color = prog.kit;
   for (const t of state.teams.slice(1)) { if (used.has(t.color)) t.color = KITS.find((k) => !used.has(k)); used.add(t.color); }
-  state.linked = linked;
+  state.draftNote = dr.youCap ? `You captained ${mine.label}.` : dr.underdog ? "Picked last. Prove them wrong: +20 XP if you play the night." : `${mine.cap.name} picked you for ${mine.label}.`;
+  state.underdog = !!dr.underdog;
+  dr = null;
   renderLineup();
   show("lineup");
 }
 $("lineBack").onclick = () => show("home");
 function teamHtml(t, mine) {
-  return `<div class="team ${mine ? "mine" : ""}"><div class="hd"><span class="sw" style="background:${t.color}">${t.label}</span><h3 class="grow" style="font-size:22px">${mine ? "Your team" : `Team ${t.label}`}</h3><span class="d" style="font-size:24px">${t.ovr}</span></div>
+  return `<div class="team ${mine ? "mine" : ""}"><div class="hd"><span class="sw" style="background:${t.color}">${t.label}</span><h3 class="grow" style="font-size:22px">${mine ? `Your team · ${t.label}` : `Team ${t.label}`}</h3><span class="d" style="font-size:24px">${t.ovr}</span></div>
     <ul>${t.players.map((p) => `<li class="${p.is_me ? "me" : ""}"><b>${p.ovr}</b><span>${esc(p.name)}</span>${abilDots(p.card || {})}</li>`).join("")}</ul></div>`;
 }
 function renderLineup() {
   const ts = state.teams;
   $("lineEyebrow").textContent = state.linked ? (state.sessions.find((x) => x.id === state.sessionId)?.name || "Your session") : "Street league";
   $("lineTitle").textContent = `${ts.length} teams tonight`;
-  $("lineSub").textContent = `90-second matches. Winner stays on; on a draw, the team on longest goes off. You play ${NIGHT_MATCHES} matches.`;
+  $("lineSub").textContent = `${state.draftNote ? state.draftNote + " " : ""}90-second matches. Winner stays on; on a draw, the team on longest goes off. You play ${NIGHT_MATCHES} matches.`;
   $("teams").innerHTML = ts.map((t, i) => teamHtml(t, i === 0)).join("");
 }
-$("kickoff").onclick = () => { goFull(); state.night = startNight(state.teams); nextStep(); };
+$("kickoff").onclick = () => { goFull(); state.night = startNight(state.teams); if (state.underdog) state.night.xp = 20; nextStep(); };
 
 function nextStep() {
   const n = state.night;
@@ -405,8 +521,9 @@ function playMatch() {
   show("match");
   layoutMatch();
   audio();
-  view = startMatch($("stage"), mt, { homeColor: home.color, awayColor: away.color, onEvent, onTick });
-  sfx.whistle(false);
+  view = startMatch($("stage"), mt, { homeColor: home.color, awayColor: away.color, onEvent, onTick, onReplay: (on) => $("replayTag").classList.toggle("on", on) });
+  state.colors = [home.color, away.color];
+  sfx.whistle(false); crowdOn();
   if (!store.get("tutorialDone", false)) {
     $("tutorial").classList.add("on");
     setTimeout(() => view && view.pause(), 60);
@@ -425,7 +542,7 @@ function onEvent(e) {
   if (e.type === "pass") sfx.kick(1.1);
   else if (e.type === "shot" && !e.thunder) sfx.shot();
   else if (e.type === "tackle") { sfx.tackle(); if (e.user) { buzz(25); toast("Won it", null, 700); } }
-  else if (e.type === "save") { sfx.save(); if (e.team === 1) toast(e.thunder ? "What a save!" : "Saved", e.name, 900); }
+  else if (e.type === "save") { sfx.save(); sfx.ooh(); if (e.team === 1) toast(e.thunder ? "What a save!" : "Saved", e.name, 900); }
   else if (e.type === "super") superBanner(e);
   else if (e.type === "hypeReady") { if (e.team === 0) { sfx.ready(); buzz(20); } }
   else if (e.type === "shot" && e.thunder) sfx.thunder();
@@ -439,6 +556,25 @@ function onEvent(e) {
     toast("Full time", `${mt.score[0]}-${mt.score[1]}`, 1600);
     setTimeout(endMatch, 1700);
   }
+}
+
+/** DLS-style radar: the whole pitch, you attacking to the right. */
+function drawRadar(s) {
+  const cv = $("radar"), g = cv.getContext("2d"), W = cv.width, H = cv.height, pad = 10;
+  const X = (y) => pad + ((P.L - y) / P.L) * (W - 2 * pad), Y = (x) => pad + (x / P.W) * (H - 2 * pad);
+  g.clearRect(0, 0, W, H);
+  g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 2;
+  g.strokeRect(pad, pad, W - 2 * pad, H - 2 * pad);
+  g.beginPath(); g.moveTo(W / 2, pad); g.lineTo(W / 2, H - pad); g.stroke();
+  const gy = ((P.GOAL_W / P.W) * (H - 2 * pad)) / 2;
+  g.lineWidth = 4; g.beginPath(); g.moveTo(pad, H / 2 - gy); g.lineTo(pad, H / 2 + gy); g.moveTo(W - pad, H / 2 - gy); g.lineTo(W - pad, H / 2 + gy); g.stroke();
+  const cols = state.colors || ["#c8ff2e", "#ff5470"];
+  for (const p of s.players) {
+    g.fillStyle = p.gk ? (p.team === 0 ? "#888" : "#6d4ad8") : cols[p.team];
+    g.beginPath(); g.arc(X(p.y), Y(p.x), p.ctrl ? 7 : 5, 0, 7); g.fill();
+    if (p.ctrl) { g.strokeStyle = "#fff"; g.lineWidth = 2.5; g.stroke(); }
+  }
+  g.fillStyle = "#fff"; g.beginPath(); g.arc(X(s.ball.y), Y(s.ball.x), 4, 0, 7); g.fill();
 }
 
 let banT = null;
@@ -473,6 +609,9 @@ function onTick(s) {
   }
   const opp = s.hype[1] >= 1;
   if (hudCache.opp !== opp) { $("oppSup").classList.toggle("on", opp); hudCache.opp = opp; }
+  const lab2 = me && s.ball.owner === me ? "THROUGH" : "SWITCH";
+  if (hudCache.lab2 !== lab2) { $("bThru").textContent = lab2; hudCache.lab2 = lab2; }
+  drawRadar(s);
   const lab = me && s.ball.owner === me ? "PASS" : "TACKLE";
   if (hudCache.lab !== lab) { $("bPrim").textContent = lab; hudCache.lab = lab; }
   const ch = s.charge == null ? -1 : Math.min(1, s.charge);
@@ -487,7 +626,7 @@ function onTick(s) {
 async function endMatch() {
   if (!mt) return;
   const n = state.night, s = mt;
-  view && view.destroy(); view = null;
+  view && view.destroy(); view = null; crowdOff(); $("replayTag").classList.remove("on");
   const userGoals = s.players.filter((p) => p.team === 0 && p.me).reduce((a, p) => a + p.goals, 0);
   const [a] = n.pitch;
   const sa = a === 0 ? s.score[0] : s.score[1], sb = a === 0 ? s.score[1] : s.score[0];
@@ -530,7 +669,7 @@ $("toHome").onclick = () => { leaveFull(); show("home"); renderHome(); if (state
 
 $("pauseBtn").onclick = () => { if (view) { view.pause(); openSheet("paused"); } };
 $("resume").onclick = () => { closeSheet("paused"); view && view.resume(); };
-$("quit").onclick = () => { closeSheet("paused"); view && view.destroy(); view = null; mt = null; state.night.over = true; endNight(); };
+$("quit").onclick = () => { closeSheet("paused"); crowdOff(); view && view.destroy(); view = null; mt = null; state.night.over = true; endNight(); };
 document.addEventListener("visibilitychange", () => { if (document.hidden && view) { view.pause(); openSheet("paused"); } });
 
 // ── controls ──
@@ -577,10 +716,11 @@ function pad(id, down, up) {
 pad("bPrim", () => { mt.input.a = "primary"; });
 pad("bShoot", () => { mt.input.a = "shootStart"; mt.input.shootDown = true; }, () => { mt.input.shootDown = false; });
 pad("bSuper", () => { mt.input.a = "super"; });
+pad("bThru", () => { mt.input.a = "through"; });
 pad("bSprint", () => { mt.input.sprint = true; $("bSprint").classList.add("on"); }, () => { mt.input.sprint = false; $("bSprint").classList.remove("on"); });
 ["touchmove", "gesturestart", "dblclick", "contextmenu"].forEach((t) => $("match").addEventListener(t, (e) => e.preventDefault(), { passive: false }));
 
-// Keyboard for testing on a computer: arrows or WASD, J pass/tackle, K shoot (hold), L super, Shift sprint.
+// Keyboard for testing on a computer: arrows or WASD, J pass/tackle, K shoot (hold), L super, I through/switch, Shift sprint.
 const keys = new Set();
 function keyStick() {
   if (!mt) return;
@@ -595,6 +735,7 @@ window.addEventListener("keydown", (e) => {
   keys.add(k); keyStick();
   if (k === "j") mt.input.a = "primary";
   if (k === "l") mt.input.a = "super";
+  if (k === "i") mt.input.a = "through";
   if (k === "k") { mt.input.a = "shootStart"; mt.input.shootDown = true; }
   if (k === "Shift") mt.input.sprint = true;
 });
