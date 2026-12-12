@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { P, ctrlP, create, ABIL, abilitiesOf, TRAIT_AT, SIDE } from "./engine5.js";
+import { startMini, MINIS } from "./minis.js";
 import { draftPool, startNight, record, simulate, yourTeamOn, NIGHT_MATCHES, TEAM_COLORS } from "./night.js";
 // The match itself (Phaser and the pitch) is a separate file, fetched in the background
 // once the home screen is up, so the first load on a slow connection stays small.
@@ -381,6 +382,48 @@ function show(id) { document.querySelectorAll(".screen").forEach((s) => s.classL
 
 // ── a night ──
 $("goFootball").onclick = () => { audio(); if (!prog.name) return openCreate(); startNightFlow(); };
+
+// ── mini games: basketball, penalties, padel, badminton ──
+// One rival each time: a real session-mate when you're linked, otherwise a street player near your level.
+let miniView = null, miniKind = null, miniRival = null;
+function pickRival() {
+  const mates = state.user ? state.roster.filter((r) => !r.is_me) : [];
+  if (mates.length) { const m = mates[Math.floor(Math.random() * mates.length)]; return { name: first(m.name), card: m.card || { overall: 60 } }; }
+  const me = myCard(), o = Math.max(50, Math.min(92, Math.round(me.overall - 6 + Math.random() * 10)));
+  const j = () => Math.max(45, Math.min(95, Math.round(o + (Math.random() - 0.5) * 16)));
+  return { name: STREET[Math.floor(Math.random() * STREET.length)], card: { overall: o, pace: j(), shooting: j(), passing: j(), defence: j(), stamina: j() } };
+}
+function startMiniFlow(kind, rematch) {
+  audio();
+  if (!prog.name) return openCreate();
+  miniKind = kind; if (!rematch || !miniRival) miniRival = pickRival();
+  goFull();
+  turnPrompt(() => {
+    show("mini");
+    miniView && miniView.destroy();
+    miniView = startMini(kind, $("miniCv"), {
+      me: { name: prog.name, card: myCard(), kit: prog.kit }, rival: miniRival, buzz,
+      sfx: { hit: (p = 1) => sfx.kick(p), bounce: () => tone("sine", 320, 140, 0.08, 0.3), swish: () => noise(0.25, 0.25, 3000, 0.7), cheer: () => sfx.cheer(), groan: () => sfx.groan(), whistle: () => sfx.whistle(false) },
+      onEnd: miniDone,
+    });
+  });
+}
+function miniDone(r) {
+  miniView && miniView.destroy(); miniView = null;
+  addXp(r.xp);
+  if (r.won) bump("minis");
+  const M = MINIS[miniKind];
+  $("mdEye").textContent = `${M.name} · +${r.xp} XP`;
+  $("mdTitle").textContent = r.line;
+  $("mdSub").textContent = r.won ? "Rematch, or try another game." : `Run it back against ${miniRival.name}?`;
+  const text = `${M.name} on Sessions Games: ${r.line} (${r.mine}-${r.theirs}). Your turn: https://games.sessionspro.app/`;
+  $("mdShare").onclick = () => { location.href = `https://wa.me/?text=${encodeURIComponent(text)}`; };
+  openSheet("miniDone");
+}
+$("mdAgain").onclick = () => { closeSheet("miniDone"); startMiniFlow(miniKind, true); };
+$("mdHome").onclick = () => { closeSheet("miniDone"); leaveFull(); show("home"); renderHome(); };
+$("miniQuit").onclick = () => { miniView && miniView.destroy(); miniView = null; leaveFull(); show("home"); renderHome(); };
+document.querySelectorAll("[data-mini]").forEach((b) => (b.onclick = () => startMiniFlow(b.dataset.mini)));
 function startNightFlow() {
   const linked = state.user && state.roster.length >= 2;
   const roster = linked ? state.roster.map((r) => (r.is_me ? { ...r, name: prog.name || r.name } : r)) : streetRoster(Date.now());
@@ -630,7 +673,7 @@ function say(kind, force) {
 const MISSIONS = {
   goals: { need: 2, txt: "Score 2 goals" }, wins: { need: 2, txt: "Win 2 matches" }, supers: { need: 2, txt: "Use your Super twice" },
   tackles: { need: 5, txt: "Win 5 tackles" }, passes: { need: 20, txt: "Play 20 passes" }, intercepts: { need: 3, txt: "Make 3 interceptions" },
-  clean: { need: 1, txt: "Win without conceding" }, streak: { need: 3, txt: "Win 3 in a row" },
+  clean: { need: 1, txt: "Win without conceding" }, minis: { need: 2, txt: "Win 2 mini games" }, streak: { need: 3, txt: "Win 3 in a row" },
 };
 const MISSION_XP = 40;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
