@@ -928,7 +928,7 @@ function pad(id, down, up) {
   const off = () => { el.classList.remove("press"); if (mt && up) up(); };
   el.addEventListener("pointerup", off); el.addEventListener("pointercancel", off);
 }
-pad("bPrim", () => { mt.input.a = "primary"; });
+pad("bPrim", () => { mt.input.a = "primary"; mt.input.press = true; }, () => { mt.input.press = false; });
 pad("bShoot", () => { mt.input.a = "shootStart"; mt.input.shootDown = true; }, () => { mt.input.shootDown = false; });
 pad("bSuper", () => { mt.input.a = "super"; });
 $("replayTag").addEventListener("pointerdown", () => view && view.skipReplay && view.skipReplay());
@@ -951,7 +951,7 @@ window.addEventListener("keydown", (e) => {
   if (!mt || e.repeat) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   keys.add(k); keyStick();
-  if (k === "j") mt.input.a = "primary";
+  if (k === "j") { mt.input.a = "primary"; mt.input.press = true; }
   if (k === "l") mt.input.a = "super";
   if (k === "i") mt.input.a = "through";
   if (k === "k") { mt.input.a = "shootStart"; mt.input.shootDown = true; }
@@ -962,6 +962,7 @@ window.addEventListener("keyup", (e) => {
   keys.delete(k); keyStick();
   if (!mt) return;
   if (k === "k") mt.input.shootDown = false;
+  if (k === "j") mt.input.press = false;
   if (k === "Shift") mt.input.sprint = false;
 });
 

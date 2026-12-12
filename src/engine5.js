@@ -5,7 +5,9 @@
 "use strict";
 
 export const P = {
-  W: 38, L: 58, GOAL_W: 6.4, BOX: 7.5, OUT: 6, CONTROL_R: 0.85, FRICTION: 6.2, BOUNCE: 0.6, ACC: 22,
+  W: 38, L: 58, GOAL_W: 6.4, BOX: 7.5, OUT: 6,
+  PACE: 0.88, // the whole game runs a little slower than real time; the clock still counts real seconds
+  CONTROL_R: 0.85, FRICTION: 6.2, BOUNCE: 0.6, ACC: 22,
   PASS_MIN: 10, PASS_MAX: 21, SHOT_MIN: 14, CHARGE_T: 0.65,
   TACKLE_R: 1.6, TACKLE_CD: 0.8, STUN: 0.55, KICK_CD: 0.28,
   SPRINT: 1.32, STAM_REGEN: 0.16,
@@ -97,7 +99,7 @@ export function create(seed, home, away, opts = {}) {
     players: [], lastPasser: null, charge: null, switchT: 0, slow: 0, aiOnly: !!opts.aiOnly,
     hype: [0, 0], vision: null, wind: [0, 0], full: [0, 0], passTo: null, kickTeam: 0, kickFresh: null, koDelay: 0,
     stats: { shots: [0, 0], passes: [0, 0], tackles: [0, 0], poss: [0, 0] }, // for the after-match screen // hype: each team's Super meter, 0..1
-    input: { jx: 0, jy: 0, a: null, shootDown: false, sprint: false },
+    input: { jx: 0, jy: 0, a: null, shootDown: false, sprint: false, press: false },
   };
   for (const [team, side] of [[0, home], [1, away]]) {
     const gk = pickKeeper(side);
@@ -440,15 +442,16 @@ export function userShotAim(s, p) {
   return P.W / 2 + side * (P.GOAL_W / 2 - 0.6);
 }
 
-export function step(s, dt) {
+export function step(s, real) {
   if (s.over) return;
+  const dt = real * P.PACE; // play runs slower; the clock, pauses and countdowns use real time
   s.t += dt;
-  s.slow = Math.max(0, s.slow - dt);
-  if (s.pause > 0) { s.pause -= dt; if (s.pause <= 0) kickoff(s, s.restartTeam); return; }
+  s.slow = Math.max(0, s.slow - real);
+  if (s.pause > 0) { s.pause -= real; if (s.pause <= 0) kickoff(s, s.restartTeam); return; }
   // The clock only runs once the kick-off is taken (a pass, a shot, or dribbling out of the circle).
   if (s.kickWait && s.ball.owner && len(s.ball.x - P.W / 2, s.ball.y - P.L / 2) > 5) s.kickWait = false;
-  if (!s.kickWait) s.clock -= dt;
-  else if (s.koDelay > 0) s.koDelay -= dt;
+  if (!s.kickWait) s.clock -= real;
+  else if (s.koDelay > 0) s.koDelay -= real;
   if (!s.kickWait && s.ball.owner) s.stats.poss[s.ball.owner.team] += dt;
   if (s.clock <= 0) { s.clock = 0; s.over = true; emit(s, "fulltime", { score: s.score.slice() }); return; }
   s.switchT = Math.max(0, s.switchT - dt);
@@ -494,6 +497,13 @@ export function step(s, dt) {
       if (sprinting) spd *= P.SPRINT + (p.has("pace") ? 0.1 : 0);
       dvx = inp.jx * spd; dvy = inp.jy * spd;
       if (m > 0.15) { p.fx = inp.jx / (m || 1); p.fy = inp.jy / (m || 1); }
+      // Holding TACKLE without the ball: chase the ball (or whoever has it) and tackle when close.
+      if (inp.press && b.owner !== p) {
+        const c = b.owner, tx = c ? c.x + c.vx * 0.25 : b.x + b.vx * 0.2, ty = c ? c.y + c.vy * 0.25 : b.y + b.vy * 0.2;
+        const dx = tx - p.x, dy = ty - p.y, d = len(dx, dy);
+        if (d > 0.2) { const v = spd * 1.04; dvx = (dx / d) * v; dvy = (dy / d) * v; p.fx = dx / d; p.fy = dy / d; }
+        if (c && c.team !== p.team && p.tackleCd <= 0 && p.stun <= 0 && len(c.x - p.x, c.y - p.y) <= tackleR(p)) tackle(s, p);
+      }
       // Receiving your own pass with the stick let go: run onto the ball, like in FIFA.
       else if (s.passTo && s.passTo.p === p && !b.owner) {
         const bs = len(b.vx, b.vy) || 1, ux = b.vx / bs, uy = b.vy / bs;
@@ -506,7 +516,8 @@ export function step(s, dt) {
       if (a === "super") triggerSuper(s, p);
       else if (a === "primary") {
         if (b.owner === p) userPass(s, p, false);
-        else tackle(s, p);
+        // A tap tackles if you're close enough; from further away, holding the button presses instead.
+        else if (b.owner && b.owner.team !== p.team && len(b.owner.x - p.x, b.owner.y - p.y) <= tackleR(p) + 0.6) tackle(s, p);
       } else if (a === "through") {
         if (b.owner !== p) switchPlayer(s, p); // SWITCH (only when you don't have the ball)
       } else if (a === "shootStart" && b.owner === p) s.charge = 0;
